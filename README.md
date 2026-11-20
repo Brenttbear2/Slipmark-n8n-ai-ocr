@@ -15,12 +15,13 @@
 |---|---|
 | `workflows/original/` | 從 n8n 匯出的**原始備份，永不修改** |
 | `workflows/*.dev.json` | 開發中的工作流（所有修改都在這裡） |
-| `docs/` | 設計文件 |
+| `docs/` | 設計文件（**不進版控**） |
 | `CHANGELOG.md` | 版本紀錄 |
 
 ## 版本控制規則
 
 1. **線上能跑的工作流不直接修改。** 所有變更先改 `workflows/*.dev.json`，確認後再部署成 n8n 上的**新**工作流。
-2. 每一個有意義的修改都要 commit，訊息格式：`類型: 說明`（`feat` 新功能、`fix` 修正、`docs` 文件、`refactor` 重構、`chore` 雜項）。
-3. 每次部署到 n8n 前打 tag（`vX.Y.Z`），並在 `CHANGELOG.md` 記錄部署後的 n8n workflow ID。
-4. 從 n8n 上回匯出的版本，也要 commit，避免 UI 上的修改沒有紀錄。
+2. **commit 前必須先經過審閱。** Claude 只準備變更並列出 diff 與 commit 訊息，經同意後才送出。
+3. 每一個有意義的修改都要 commit，訊息格式：`類型: 說明`（`feat` 新功能、`fix` 修正、`docs` 文件、`refactor` 重構、`chore` 雜項）。
+4. 每次部署到 n8n 前打 tag（`vX.Y.Z`），並在 `CHANGELOG.md` 記錄部署後的 n8n workflow ID。
+5. 從 n8n 上回匯出的版本，也要 commit，避免 UI 上的修改沒有紀錄。

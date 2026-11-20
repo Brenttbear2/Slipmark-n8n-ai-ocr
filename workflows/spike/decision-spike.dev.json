@@ -1,0 +1,235 @@
+{
+  "name": "[SPIKE] Microsoft-Decision-1.1 測試",
+  "nodes": [
+    {
+      "id": "81f4ca55-8449-424b-8da4-051c9e17f154",
+      "name": "Text Test Webhook",
+      "webhookId": "44ead71d-9a53-4446-ae21-13a340ab0b7d",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "decision-spike-text",
+        "responseMode": "lastNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "0560a139-a8d8-40ab-a66c-c0505bd5d206",
+      "name": "Decision Text Test",
+      "notes": "Why HTTP: n8n has no native node for the OpenRouter Decisions API (POST /api/alpha/decisions). S1: verify request format with text only.",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/alpha/decisions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openRouterApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"model\": \"microsoft/microsoft-decision-1.1\",\n  \"state\": \"供應商來電：上週的採購單 5100012345 裡的可樂請刪掉，其他品項照舊，總金額要重算。\",\n  \"questions\": {\n    \"is_cancel_request\": {\n      \"type\": \"noul\",\n      \"instructions\": \"這段訊息是否要求刪除或取消某個品項？\",\n      \"criteria\": {\n        \"true\": \"要求刪除或取消品項\",\n        \"false\": \"沒有要求刪除或取消品項\"\n      }\n    },\n    \"category\": {\n      \"type\": \"choice\",\n      \"instructions\": \"這段訊息屬於哪一類？\",\n      \"criteria\": {\n        \"modify_order\": \"修改既有採購單\",\n        \"new_order\": \"新增採購單\",\n        \"complaint\": \"客訴\",\n        \"other\": \"其他\"\n      }\n    },\n    \"urgency\": {\n      \"type\": \"score\",\n      \"instructions\": \"這段訊息的急迫程度？\",\n      \"criteria\": [\"不急\", \"普通\", \"緊急\"]\n    }\n  }\n}",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "openRouterApi": {
+          "id": "aa5tnqyliRGqJqCu",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "id": "924aa538-defb-48da-8c95-9ebcbad766d9",
+      "name": "Image Test Form",
+      "webhookId": "fd868702-b29c-47b2-9cdc-0cb359fc9f16",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "formTitle": "Decision 測試：上傳單據",
+        "formDescription": "上傳一張單據圖片（JPG/PNG），測試 Microsoft-Decision-1.1 的判斷結果。",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "單據圖片",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".jpg,.jpeg,.png",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e880214f-aac4-4f14-b43c-a942be39e045",
+      "name": "Resize To Limit",
+      "notes": "Microsoft-Decision-1.1 accepts PNG/JPEG only, 280-1568 px per side. Shrink only if larger, keep aspect ratio, output JPEG to binary 'data'.",
+      "type": "n8n-nodes-base.editImage",
+      "typeVersion": 2,
+      "position": [
+        260,
+        300
+      ],
+      "parameters": {
+        "operation": "resize",
+        "dataPropertyName": "={{ Object.keys($binary)[0] }}",
+        "width": 1568,
+        "height": 1568,
+        "resizeOption": "onlyIfLarger",
+        "options": {
+          "format": "jpeg",
+          "quality": 85,
+          "destinationKey": "data"
+        }
+      }
+    },
+    {
+      "id": "7896f94c-e849-48e3-9505-4ddc6775c3b1",
+      "name": "Image To Base64",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        520,
+        300
+      ],
+      "parameters": {
+        "operation": "binaryToPropery",
+        "binaryPropertyName": "data",
+        "destinationKey": "data",
+        "options": {}
+      }
+    },
+    {
+      "id": "f2a76c36-3778-471a-a8e4-dba21e53b672",
+      "name": "Decision Image Test",
+      "notes": "Why HTTP: n8n has no native node for the OpenRouter Decisions API. Round 2 (design v0.3): intake for supplier slips, has_po_no (5100 + 10 digits), any_struck + per-row strikethrough (rows 1-4).",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        780,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/alpha/decisions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openRouterApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"microsoft/microsoft-decision-1.1\",\n  \"state\": [\n    \"以下是一張收貨時拍攝或掃描的供應商單據圖片：\",\n    { \"type\": \"image_url\", \"image_url\": { \"url\": \"data:image/jpeg;base64,{{ $json.data }}\" } }\n  ],\n  \"questions\": {\n    \"intake\": {\n      \"type\": \"choice\",\n      \"instructions\": \"這張圖片能否進行進貨單據辨識？\",\n      \"criteria\": {\n        \"ok\": \"供應商的進貨單據（送貨單、出貨單、交貨單、銷貨單、估價單、發票等），有品項明細\",\n        \"not_doc\": \"不是進貨單據（商品照片、空白頁或其他文件）\",\n        \"unreadable\": \"是單據，但模糊、嚴重裁切或無法辨識\"\n      }\n    },\n    \"has_po_no\": {\n      \"type\": \"noul\",\n      \"instructions\": \"單據上是否有以 5100 開頭的 10 碼採購單編號（通常為手寫）？\"\n    },\n    \"any_struck\": {\n      \"type\": \"noul\",\n      \"instructions\": \"單據的品項表格中，是否有任何一列被手寫的線劃掉（刪除線）？\",\n      \"criteria\": {\n        \"true\": \"至少一列品項有一條橫線穿過文字\",\n        \"false\": \"沒有任何品項被劃線\"\n      }\n    },\n    \"row1_struck\": {\n      \"type\": \"noul\",\n      \"instructions\": \"品項表格由上往下第 1 筆品項，是否被手寫的線劃掉（刪除線）？\",\n      \"criteria\": { \"true\": \"該列有一條橫線穿過文字\", \"false\": \"該列沒有被劃線，或沒有這一列\" }\n    },\n    \"row2_struck\": {\n      \"type\": \"noul\",\n      \"instructions\": \"品項表格由上往下第 2 筆品項，是否被手寫的線劃掉（刪除線）？\",\n      \"criteria\": { \"true\": \"該列有一條橫線穿過文字\", \"false\": \"該列沒有被劃線，或沒有這一列\" }\n    },\n    \"row3_struck\": {\n      \"type\": \"noul\",\n      \"instructions\": \"品項表格由上往下第 3 筆品項，是否被手寫的線劃掉（刪除線）？\",\n      \"criteria\": { \"true\": \"該列有一條橫線穿過文字\", \"false\": \"該列沒有被劃線，或沒有這一列\" }\n    },\n    \"row4_struck\": {\n      \"type\": \"noul\",\n      \"instructions\": \"品項表格由上往下第 4 筆品項，是否被手寫的線劃掉（刪除線）？\",\n      \"criteria\": { \"true\": \"該列有一條橫線穿過文字\", \"false\": \"該列沒有被劃線，或沒有這一列\" }\n    }\n  }\n}",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "openRouterApi": {
+          "id": "aa5tnqyliRGqJqCu",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "id": "bd79c3fa-310a-49d0-936d-a89eb8bd42b6",
+      "name": "File Test Webhook",
+      "webhookId": "6275491d-23ad-4c76-9e8d-fc0cc48f2bec",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        520
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "decision-spike-file",
+        "responseMode": "lastNode",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Text Test Webhook": {
+      "main": [
+        [
+          {
+            "node": "Decision Text Test",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Image Test Form": {
+      "main": [
+        [
+          {
+            "node": "Resize To Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resize To Limit": {
+      "main": [
+        [
+          {
+            "node": "Image To Base64",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Image To Base64": {
+      "main": [
+        [
+          {
+            "node": "Decision Image Test",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "File Test Webhook": {
+      "main": [
+        [
+          {
+            "node": "Resize To Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

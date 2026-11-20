@@ -3,6 +3,9 @@
 *.env
 .claude/settings.local.json
 
+# 設計文件不進版控
+docs/
+
 # 測試用單據圖片（含真實資料時不要進版控）
 samples/private/
 
