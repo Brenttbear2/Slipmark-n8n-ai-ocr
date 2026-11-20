@@ -170,6 +170,261 @@
         "responseMode": "lastNode",
         "options": {}
       }
+    },
+    {
+      "id": "6056e3de-09b7-4f46-af1f-0968651efc8a",
+      "name": "Tiles Test Webhook",
+      "webhookId": "e54551ec-561d-442c-8bba-6a98098ac2c7",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        760
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "decision-spike-tiles",
+        "responseMode": "lastNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "64c3aab5-99c0-42ff-83c8-2555bb095bf1",
+      "name": "Tiles Normalize",
+      "notes": "Shrink to max 1568 px first so every strip is at most 1568 wide.",
+      "type": "n8n-nodes-base.editImage",
+      "typeVersion": 2,
+      "position": [
+        220,
+        760
+      ],
+      "parameters": {
+        "operation": "resize",
+        "dataPropertyName": "={{ Object.keys($binary)[0] }}",
+        "width": 1568,
+        "height": 1568,
+        "resizeOption": "onlyIfLarger",
+        "options": {
+          "format": "jpeg",
+          "quality": 90,
+          "destinationKey": "data"
+        }
+      }
+    },
+    {
+      "id": "6db11d75-d6a7-446a-beda-1a99dd219b37",
+      "name": "Tiles Image Info",
+      "type": "n8n-nodes-base.editImage",
+      "typeVersion": 2,
+      "position": [
+        440,
+        760
+      ],
+      "parameters": {
+        "operation": "information",
+        "dataPropertyName": "data",
+        "options": {}
+      }
+    },
+    {
+      "id": "b8330a68-7b19-466c-93d4-3bdc89937253",
+      "name": "Strip Top",
+      "notes": "Top strip: 0-45% of height, then enlarge to fit 1568.",
+      "type": "n8n-nodes-base.editImage",
+      "typeVersion": 2,
+      "position": [
+        660,
+        760
+      ],
+      "parameters": {
+        "operation": "multiStep",
+        "dataPropertyName": "data",
+        "operations": {
+          "operations": [
+            {
+              "operation": "crop",
+              "width": "={{ $('Tiles Image Info').item.json.size.width }}",
+              "height": "={{ Math.round($('Tiles Image Info').item.json.size.height * 0.45) }}",
+              "positionX": 0,
+              "positionY": 0
+            },
+            {
+              "operation": "resize",
+              "width": 1568,
+              "height": 1568,
+              "resizeOption": "onlyIfSmaller"
+            }
+          ]
+        },
+        "options": {
+          "format": "jpeg",
+          "quality": 90,
+          "destinationKey": "top"
+        }
+      }
+    },
+    {
+      "id": "df7a9493-9cb3-4887-a3d9-4d09d7437df4",
+      "name": "Strip Mid",
+      "notes": "Middle strip: 27.5-72.5% of height, then enlarge to fit 1568.",
+      "type": "n8n-nodes-base.editImage",
+      "typeVersion": 2,
+      "position": [
+        880,
+        760
+      ],
+      "parameters": {
+        "operation": "multiStep",
+        "dataPropertyName": "data",
+        "operations": {
+          "operations": [
+            {
+              "operation": "crop",
+              "width": "={{ $('Tiles Image Info').item.json.size.width }}",
+              "height": "={{ Math.round($('Tiles Image Info').item.json.size.height * 0.45) }}",
+              "positionX": 0,
+              "positionY": "={{ Math.round($('Tiles Image Info').item.json.size.height * 0.275) }}"
+            },
+            {
+              "operation": "resize",
+              "width": 1568,
+              "height": 1568,
+              "resizeOption": "onlyIfSmaller"
+            }
+          ]
+        },
+        "options": {
+          "format": "jpeg",
+          "quality": 90,
+          "destinationKey": "mid"
+        }
+      }
+    },
+    {
+      "id": "51c8d666-1d39-414d-b8a4-81c4164d5a0f",
+      "name": "Strip Bottom",
+      "notes": "Bottom strip: 55-100% of height, then enlarge to fit 1568.",
+      "type": "n8n-nodes-base.editImage",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        760
+      ],
+      "parameters": {
+        "operation": "multiStep",
+        "dataPropertyName": "data",
+        "operations": {
+          "operations": [
+            {
+              "operation": "crop",
+              "width": "={{ $('Tiles Image Info').item.json.size.width }}",
+              "height": "={{ $('Tiles Image Info').item.json.size.height - Math.round($('Tiles Image Info').item.json.size.height * 0.55) }}",
+              "positionX": 0,
+              "positionY": "={{ Math.round($('Tiles Image Info').item.json.size.height * 0.55) }}"
+            },
+            {
+              "operation": "resize",
+              "width": 1568,
+              "height": 1568,
+              "resizeOption": "onlyIfSmaller"
+            }
+          ]
+        },
+        "options": {
+          "format": "jpeg",
+          "quality": 90,
+          "destinationKey": "bot"
+        }
+      }
+    },
+    {
+      "id": "630f57a0-515d-4072-8169-0645e1d5bcb3",
+      "name": "Top To Base64",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        1320,
+        760
+      ],
+      "parameters": {
+        "operation": "binaryToPropery",
+        "binaryPropertyName": "top",
+        "destinationKey": "img_top",
+        "options": {
+          "keepSource": "both"
+        }
+      }
+    },
+    {
+      "id": "f876925c-af61-47d7-9f35-66c344123726",
+      "name": "Mid To Base64",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        1540,
+        760
+      ],
+      "parameters": {
+        "operation": "binaryToPropery",
+        "binaryPropertyName": "mid",
+        "destinationKey": "img_mid",
+        "options": {
+          "keepSource": "both"
+        }
+      }
+    },
+    {
+      "id": "d0295b6c-ca1c-4499-b161-e1076ab5ccda",
+      "name": "Bottom To Base64",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        1760,
+        760
+      ],
+      "parameters": {
+        "operation": "binaryToPropery",
+        "binaryPropertyName": "bot",
+        "destinationKey": "img_bot",
+        "options": {
+          "keepSource": "json"
+        }
+      }
+    },
+    {
+      "id": "0b1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+      "name": "Decision Tiles Test",
+      "notes": "Why HTTP: n8n has no native node for the OpenRouter Decisions API. Round 3 (option B): 3 overlapping enlarged strips in one request.",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1980,
+        760
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/alpha/decisions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openRouterApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"microsoft/microsoft-decision-1.1\",\n  \"state\": [\n    \"以下是同一張供應商單據，由上到下切成三段（相鄰段落有部分重疊）後放大的圖片。第一張是上段：\",\n    { \"type\": \"image_url\", \"image_url\": { \"url\": \"data:image/jpeg;base64,{{ $json.img_top }}\" } },\n    \"第二張是中段：\",\n    { \"type\": \"image_url\", \"image_url\": { \"url\": \"data:image/jpeg;base64,{{ $json.img_mid }}\" } },\n    \"第三張是下段：\",\n    { \"type\": \"image_url\", \"image_url\": { \"url\": \"data:image/jpeg;base64,{{ $json.img_bot }}\" } }\n  ],\n  \"questions\": {\n    \"has_po_no\": {\n      \"type\": \"noul\",\n      \"instructions\": \"單據上是否有以 5100 開頭的 10 碼採購單編號（通常為手寫）？\"\n    },\n    \"any_struck\": {\n      \"type\": \"noul\",\n      \"instructions\": \"單據的品項表格中，是否有任何一列被手寫的線劃掉（刪除線）？\",\n      \"criteria\": { \"true\": \"至少一列品項有一條橫線穿過文字\", \"false\": \"沒有任何品項被劃線\" }\n    },\n    \"row1_struck\": {\n      \"type\": \"noul\",\n      \"instructions\": \"品項表格由上往下第 1 筆品項，是否被手寫的線劃掉（刪除線）？\",\n      \"criteria\": { \"true\": \"該列有一條橫線穿過文字\", \"false\": \"該列沒有被劃線，或沒有這一列\" }\n    },\n    \"row2_struck\": {\n      \"type\": \"noul\",\n      \"instructions\": \"品項表格由上往下第 2 筆品項，是否被手寫的線劃掉（刪除線）？\",\n      \"criteria\": { \"true\": \"該列有一條橫線穿過文字\", \"false\": \"該列沒有被劃線，或沒有這一列\" }\n    },\n    \"row3_struck\": {\n      \"type\": \"noul\",\n      \"instructions\": \"品項表格由上往下第 3 筆品項，是否被手寫的線劃掉（刪除線）？\",\n      \"criteria\": { \"true\": \"該列有一條橫線穿過文字\", \"false\": \"該列沒有被劃線，或沒有這一列\" }\n    },\n    \"row4_struck\": {\n      \"type\": \"noul\",\n      \"instructions\": \"品項表格由上往下第 4 筆品項，是否被手寫的線劃掉（刪除線）？\",\n      \"criteria\": { \"true\": \"該列有一條橫線穿過文字\", \"false\": \"該列沒有被劃線，或沒有這一列\" }\n    }\n  }\n}",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "openRouterApi": {
+          "id": "aa5tnqyliRGqJqCu",
+          "name": "OpenRouter account"
+        }
+      }
     }
   ],
   "connections": {
@@ -222,6 +477,105 @@
         [
           {
             "node": "Resize To Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tiles Test Webhook": {
+      "main": [
+        [
+          {
+            "node": "Tiles Normalize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tiles Normalize": {
+      "main": [
+        [
+          {
+            "node": "Tiles Image Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tiles Image Info": {
+      "main": [
+        [
+          {
+            "node": "Strip Top",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Strip Top": {
+      "main": [
+        [
+          {
+            "node": "Strip Mid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Strip Mid": {
+      "main": [
+        [
+          {
+            "node": "Strip Bottom",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Strip Bottom": {
+      "main": [
+        [
+          {
+            "node": "Top To Base64",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Top To Base64": {
+      "main": [
+        [
+          {
+            "node": "Mid To Base64",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mid To Base64": {
+      "main": [
+        [
+          {
+            "node": "Bottom To Base64",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bottom To Base64": {
+      "main": [
+        [
+          {
+            "node": "Decision Tiles Test",
             "type": "main",
             "index": 0
           }
