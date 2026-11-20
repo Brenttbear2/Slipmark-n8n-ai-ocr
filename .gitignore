@@ -1,0 +1,12 @@
+# 機密與本機設定
+.env
+*.env
+.claude/settings.local.json
+
+# 測試用單據圖片（含真實資料時不要進版控）
+samples/private/
+
+# 系統檔
+Thumbs.db
+desktop.ini
+.DS_Store
