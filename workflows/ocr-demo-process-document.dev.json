@@ -1,0 +1,706 @@
+{
+  "name": "OCR Demo: 處理單張進貨單據",
+  "nodes": [
+    {
+      "id": "b9ddac5a-2073-4256-bda3-1dade82ee5d1",
+      "name": "When Executed by Another Workflow",
+      "notes": "Passthrough (binary input). Expects ONE item: json { batch_id: string, file_name: string } + one image in binary (any key, JPG/PNG). Call with mode \"each\".",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        240
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "fe0cf6b6-2078-4b12-92ba-5535d530988d",
+      "name": "Normalize For Decision",
+      "notes": "Decision-1.1 accepts PNG/JPEG 280-1568 px per side. Copy to binary \"small\"; the OCR agent keeps the original.",
+      "type": "n8n-nodes-base.editImage",
+      "typeVersion": 2,
+      "position": [
+        220,
+        420
+      ],
+      "parameters": {
+        "operation": "resize",
+        "dataPropertyName": "={{ Object.keys($binary)[0] }}",
+        "width": 1568,
+        "height": 1568,
+        "resizeOption": "onlyIfLarger",
+        "options": {
+          "format": "jpeg",
+          "quality": 90,
+          "destinationKey": "small"
+        }
+      }
+    },
+    {
+      "id": "cc3a746d-941f-46a0-9ab0-4a463fd02c1d",
+      "name": "Decision Image Base64",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        420
+      ],
+      "parameters": {
+        "operation": "binaryToPropery",
+        "binaryPropertyName": "small",
+        "destinationKey": "img_small",
+        "options": {
+          "keepSource": "json"
+        }
+      }
+    },
+    {
+      "id": "95d1e1d4-504b-428d-9819-82da90f8e484",
+      "name": "Gate A Decision",
+      "notes": "Why HTTP: n8n has no native node for the OpenRouter Decisions API. Gate A: intake (supplier slip?) + has_po_no. Failures fall through to OCR and the document is routed to review.",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "onError": "continueRegularOutput",
+      "position": [
+        660,
+        420
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/alpha/decisions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openRouterApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"microsoft/microsoft-decision-1.1\",\n  \"state\": [\n    \"以下是一張收貨時拍攝或掃描的供應商單據圖片：\",\n    { \"type\": \"image_url\", \"image_url\": { \"url\": \"data:image/jpeg;base64,{{ $json.img_small }}\" } }\n  ],\n  \"questions\": {\n    \"intake\": {\n      \"type\": \"choice\",\n      \"instructions\": \"這張圖片能否進行進貨單據辨識？\",\n      \"criteria\": {\n        \"ok\": \"供應商的進貨單據（送貨單、出貨單、交貨單、銷貨單、估價單、發票等），有品項明細\",\n        \"not_doc\": \"不是進貨單據（商品照片、空白頁或其他文件）\",\n        \"unreadable\": \"是單據，但模糊、嚴重裁切或無法辨識\"\n      }\n    },\n    \"has_po_no\": {\n      \"type\": \"noul\",\n      \"instructions\": \"單據上是否有以 5100 開頭的 10 碼採購單編號（通常為手寫）？\"\n    }\n  }\n}",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "openRouterApi": {
+          "id": "aa5tnqyliRGqJqCu",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "id": "eeccdfa5-fc08-4b20-972a-b64dc851c44e",
+      "name": "Merge Gate A",
+      "notes": "Input 1 = original item (keeps the full-resolution binary for OCR); input 2 = gate A response.",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        880,
+        240
+      ],
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      }
+    },
+    {
+      "id": "fdd94648-5562-4b5b-8f71-44c25e2f07e4",
+      "name": "Rejected By Gate A?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        880,
+        40
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "5870d8c4-cccc-47e0-b520-bc62f0279412",
+              "leftValue": "={{ $json.statusCode === 200 && ['not_doc', 'unreadable'].includes($json.body?.answers?.intake?.choice) && ($json.body.answers.intake.probabilities[$json.body.answers.intake.choice] ?? 0) >= 0.7 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4e024d6d-2bfe-44b4-9492-9571b4b433c3",
+      "name": "OCR Agent",
+      "notes": "OCR on the ORIGINAL full-resolution image (from the trigger item). Marks per-item 已刪除 (strikethrough). Prompt validated in spike round 4 (3/3 correct).",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "onError": "continueRegularOutput",
+      "position": [
+        1100,
+        140
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "請對上傳的單據圖片進行 OCR 辨識與結構化資料擷取，依照下方 Output Format 回填各欄位，僅輸出 JSON，不要輸出任何其他文字。\n\n擷取規則：\n1. 單據為供應商的進貨單據（送貨單、出貨單、交貨單、銷貨單、估價單、發票等）。\n2. 採購單編號：單據上手寫或印製、以 5100 開頭的 10 碼數字。其他編號（例如 5000 開頭的手寫編號、單據編號、發票號碼）一律忽略。找不到時填 ''。\n3. 品項名稱：表格中的每一筆品項，依原順序擷取為陣列。\n4. 刪除線：逐筆檢查。若某一筆品項整列被手寫的線劃掉，該筆的「已刪除」填 true，否則填 false。只要有任何一筆已刪除，「備註」填 '已刪除'，否則填 ''。\n5. 送貨日期：統一為西元 YYYY/MM/DD；民國年請加 1911（例如 114/7/14 → 2025/07/14）。\n6. 總價格：單據上的總計金額（含稅）。若印刷的總計被劃掉並有手寫更正，以手寫更正值為準。被劃掉的品項不影響此欄位，照單據上的數字填寫。\n7. 稅金：單據上的營業稅或稅額；沒有則填 0。\n8. 數值欄位無法辨識填 0，字串欄位無法辨識填 ''，不得省略任何 key。數值保留單據上的原始數字，不要自行重新計算。\n\n# Output Format\n{\n  \"品項名稱\": [\n    {\"項目\": \"string\", \"單價\": 數值, \"數量\": 數值, \"單位\": \"string\", \"已刪除\": true 或 false}\n  ],\n  \"採購單編號\": \"string（5100 開頭 10 碼）\",\n  \"送貨日期\": \"string（YYYY/MM/DD）\",\n  \"稅金\": 數值,\n  \"總價格\": 數值,\n  \"備註\": \"'' 或 '已刪除'\"\n}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "你是ai ocr專家。你的目標是讀取圖片內容，請嚴格按照schema要求填回對應各欄位，並輸出為JSON格式。並不要輸出其他不相關內容\n"
+        }
+      }
+    },
+    {
+      "id": "f3331a63-e1c2-46b5-a1a0-55f20d550dd9",
+      "name": "OCR Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        360
+      ],
+      "parameters": {
+        "model": "google/gemini-4-hydrogen",
+        "options": {
+          "reasoningEffort": "low",
+          "temperature": 0.5,
+          "topP": 0.7
+        }
+      },
+      "credentials": {
+        "openRouterApi": {
+          "id": "aa5tnqyliRGqJqCu",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "id": "14c24efc-89be-4093-8163-cddfc2147453",
+      "name": "OCR Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1220,
+        360
+      ],
+      "parameters": {
+        "jsonSchemaExample": "{\n\"品項名稱\": [\n{\"項目\": \"可樂\", \"單價\": 120, \"數量\": 1, \"單位\": \"罐\", \"已刪除\": false},\n{\"項目\": \"蔬菜\", \"單價\": 90, \"數量\": 1, \"單位\": \"包\", \"已刪除\": true}\n],\n\"採購單編號\": \"5100012345\",\n\"送貨日期\": \"2025/07/14\",\n\"稅金\": 10,\n\"總價格\": 220,\n\"備註\": \"已刪除\"\n}",
+        "autoFix": true
+      }
+    },
+    {
+      "id": "a890a8fd-44b3-416a-98de-8f7766ba2c5d",
+      "name": "OCR Fix Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        1220,
+        520
+      ],
+      "parameters": {
+        "model": "google/gemini-2.5-flash-lite",
+        "options": {}
+      },
+      "credentials": {
+        "openRouterApi": {
+          "id": "aa5tnqyliRGqJqCu",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "id": "e49ea2a1-0ce6-4d24-8689-3e23f7a627b3",
+      "name": "Build Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        40
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Why Code: one node evaluates rules R1-R3 (per-line rounding), reads the gate A decision,\n// decides route + reasons, and shapes both the result row and the item rows.\n// It replaces 5+ IF / Set glue nodes and keeps the routing rules in one readable place.\nconst round3 = (n) => Math.round(n * 1000) / 1000;\nconst input = $('When Executed by Another Workflow').item.json;\nconst gate = $('Merge Gate A').item.json;\nconst answers = gate.statusCode === 200 ? (gate.body?.answers ?? null) : null;\nconst intakeChoice = answers?.intake?.choice ?? 'unknown';\nconst intakeP = answers?.intake?.probabilities?.[intakeChoice] ?? 0;\nconst poP = answers?.has_po_no?.noul;\n\nconst base = {\n  batch_id: String(input.batch_id ?? ''),\n  file_name: String(input.file_name ?? ''),\n  intake: intakeChoice,\n  intake_p: round3(intakeP),\n  po_p: typeof poP === 'number' ? round3(poP) : null,\n};\n\n// 1. Rejected by gate A (only reached on the IF \"true\" branch)\nif (answers && ['not_doc', 'unreadable'].includes(intakeChoice) && intakeP >= 0.7) {\n  const reason = intakeChoice === 'not_doc' ? '非進貨單據' : '影像不清，請重新拍攝';\n  return { json: { result: { ...base, PO_NO: '', route: 'rejected', reason, total_price: 0, deleted_items: 0 }, items: [] } };\n}\n\nconst reasons = [];\nif (!answers) reasons.push('Decision 呼叫失敗');\nelse if (intakeP < 0.7) reasons.push('單據類型不確定');\n\n// 2. OCR failed\nconst ocr = $json.output;\nif (!ocr || !Array.isArray(ocr['品項名稱'])) {\n  reasons.push('OCR 擷取失敗');\n  return { json: { result: { ...base, PO_NO: '', route: 'review', reason: reasons.join('；'), total_price: 0, deleted_items: 0 }, items: [] } };\n}\n\n// 3. Rules R1-R3\nconst items = ocr['品項名稱'];\nconst po = String(ocr['採購單編號'] ?? '').trim();\nconst tax = Number(ocr['稅金']) || 0;\nconst total = Number(ocr['總價格']) || 0;\nconst line = (it) => Math.round((Number(it['單價']) || 0) * (Number(it['數量']) || 0));\nconst sumAll = items.reduce((s, it) => s + line(it), 0);\nconst sumActive = items.filter((it) => it['已刪除'] !== true).reduce((s, it) => s + line(it), 0);\n\nif (!/^5100\\d{6}$/.test(po)) reasons.push('R1 採購單編號格式不符');\nif (Math.abs(sumAll + tax - total) > 1 && Math.abs(sumActive + tax - total) > 1) reasons.push('R2 金額加總不符');\nif (items.length === 0 || !po || total <= 0) reasons.push('R3 必填欄位缺漏');\n\nconst deleted = items.filter((it) => it['已刪除'] === true).length;\nconst poNum = /^\\d+$/.test(po) ? Number(po) : null;\nreturn {\n  json: {\n    result: { ...base, PO_NO: po, route: reasons.length ? 'review' : 'auto', reason: reasons.join('；'), total_price: total, deleted_items: deleted },\n    items: items.map((it) => ({\n      PO_NO: poNum,\n      Total_price: total,\n      Items: String(it['項目'] ?? ''),\n      Deleted: it['已刪除'] === true,\n      batch_id: base.batch_id,\n      file_name: base.file_name,\n    })),\n  },\n};"
+      }
+    },
+    {
+      "id": "a0d3af1c-1970-44a7-bb94-6a7bf181cdd5",
+      "name": "Split Items",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1660,
+        -100
+      ],
+      "parameters": {
+        "fieldToSplitOut": "items",
+        "include": "noOtherFields",
+        "options": {}
+      }
+    },
+    {
+      "id": "2c96519a-23de-4c57-b493-a223d0301fed",
+      "name": "Write Item Rows",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1880,
+        -100
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "CfonWvfPsTnutI6Z",
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "PO_NO": "={{ $json.PO_NO }}",
+            "Total_price": "={{ $json.Total_price }}",
+            "Items": "={{ $json.Items }}",
+            "Deleted": "={{ $json.Deleted }}",
+            "batch_id": "={{ $json.batch_id }}",
+            "file_name": "={{ $json.file_name }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "PO_NO",
+              "displayName": "PO_NO",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Total_price",
+              "displayName": "Total_price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Items",
+              "displayName": "Items",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Deleted",
+              "displayName": "Deleted",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "batch_id",
+              "displayName": "batch_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "file_name",
+              "displayName": "file_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2efb26d1-21ba-4f95-ae1c-e17b2bd7abd6",
+      "name": "Write Result Row",
+      "notes": "Placed below Split Items so it runs last (v1 order: top branch first); its successor Return Result is the sub-workflow output.",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1660,
+        140
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "u0vMZI8Uw4bpjnyZ",
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "batch_id": "={{ $json.result.batch_id }}",
+            "file_name": "={{ $json.result.file_name }}",
+            "PO_NO": "={{ $json.result.PO_NO }}",
+            "route": "={{ $json.result.route }}",
+            "reason": "={{ $json.result.reason }}",
+            "intake": "={{ $json.result.intake }}",
+            "intake_p": "={{ $json.result.intake_p }}",
+            "po_p": "={{ $json.result.po_p }}",
+            "total_price": "={{ $json.result.total_price }}",
+            "deleted_items": "={{ $json.result.deleted_items }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "batch_id",
+              "displayName": "batch_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "file_name",
+              "displayName": "file_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "PO_NO",
+              "displayName": "PO_NO",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "route",
+              "displayName": "route",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "intake",
+              "displayName": "intake",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "intake_p",
+              "displayName": "intake_p",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "po_p",
+              "displayName": "po_p",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "total_price",
+              "displayName": "total_price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "deleted_items",
+              "displayName": "deleted_items",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7ea52bd9-8b3e-4f01-9fff-0ce8df80c6f4",
+      "name": "Return Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1880,
+        140
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "209fafea-70f5-48a4-967c-75ce29d01f71",
+              "name": "result",
+              "value": "={{ $('Build Result').item.json.result }}",
+              "type": "object"
+            },
+            {
+              "id": "df35589f-8644-40f0-bad8-facdefc79986",
+              "name": "items_count",
+              "value": "={{ $('Build Result').item.json.items.length }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {
+          "includeBinary": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Merge Gate A",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Normalize For Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize For Decision": {
+      "main": [
+        [
+          {
+            "node": "Decision Image Base64",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision Image Base64": {
+      "main": [
+        [
+          {
+            "node": "Gate A Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate A Decision": {
+      "main": [
+        [
+          {
+            "node": "Merge Gate A",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Gate A": {
+      "main": [
+        [
+          {
+            "node": "Rejected By Gate A?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rejected By Gate A?": {
+      "main": [
+        [
+          {
+            "node": "Build Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "OCR Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OCR Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "OCR Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OCR Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "OCR Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OCR Fix Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "OCR Output Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OCR Agent": {
+      "main": [
+        [
+          {
+            "node": "Build Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Result": {
+      "main": [
+        [
+          {
+            "node": "Split Items",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Write Result Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Items": {
+      "main": [
+        [
+          {
+            "node": "Write Item Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Result Row": {
+      "main": [
+        [
+          {
+            "node": "Return Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

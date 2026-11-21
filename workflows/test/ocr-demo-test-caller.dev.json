@@ -1,0 +1,113 @@
+{
+  "name": "[TEST] OCR Demo 子流程測試呼叫端",
+  "nodes": [
+    {
+      "id": "c25ed911-f7e7-4503-b177-d2e4851304c2",
+      "name": "Test Upload Webhook",
+      "webhookId": "559a72dd-4056-4123-bfe8-db9de0c7ad5a",
+      "notes": "Temporary M1 test harness: POST multipart with one image (field 'file'), optional field batch_id.",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ocr-demo-test",
+        "responseMode": "lastNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "61ce7f44-71a3-4506-bea3-f667cf301d0c",
+      "name": "Set Batch Info",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6f1d0a52-3c1e-4b8f-9a2d-7e4c5b6a8d10",
+              "name": "batch_id",
+              "value": "={{ $json.body?.batch_id || 'test-' + $now.toFormat('yyyyMMdd-HHmmss') }}",
+              "type": "string"
+            },
+            {
+              "id": "7a2e1b63-4d2f-4c9a-8b3e-8f5d6c7b9e21",
+              "name": "file_name",
+              "value": "={{ $binary[Object.keys($binary)[0]].fileName }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "stripBinary": false
+        },
+        "includeOtherFields": true,
+        "include": "all"
+      }
+    },
+    {
+      "id": "eb3ff672-58c9-489c-8a17-5ade88575d9b",
+      "name": "Process Document",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "l1VuHHE49q70zbMH",
+          "mode": "id"
+        },
+        "mode": "each",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Test Upload Webhook": {
+      "main": [
+        [
+          {
+            "node": "Set Batch Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Batch Info": {
+      "main": [
+        [
+          {
+            "node": "Process Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
