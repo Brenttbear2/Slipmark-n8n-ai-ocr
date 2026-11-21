@@ -1,0 +1,315 @@
+{
+  "name": "OCR Demo: 批次上傳單據",
+  "nodes": [
+    {
+      "id": "9f6f22a2-8542-44a4-b119-6e486427695b",
+      "name": "On form submission",
+      "webhookId": "568e2c68-26dc-40c9-866a-543d4c4e1807",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "formTitle": "OCR Demo 批次上傳單據",
+        "formDescription": "一次選取多張進貨單據照片（JPG / PNG，單批最多 20 張）。系統會先用 Microsoft-Decision-1.1 篩掉非單據，再逐張 OCR 並檢查金額，完成後顯示結果。",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "單據圖片",
+              "fieldType": "file",
+              "multipleFiles": true,
+              "acceptFileTypes": ".jpg,.jpeg,.png",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "path": "ocr-demo-batch",
+          "buttonLabel": "開始辨識",
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "3ff07221-3aaa-44aa-9d29-ea3a592e23ff",
+      "name": "When chat message received",
+      "webhookId": "b1778591-fff7-4b08-af7b-d58b714f1700",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        220
+      ],
+      "parameters": {
+        "options": {
+          "allowFileUploads": true,
+          "allowedFilesMimeTypes": "image/jpeg,image/png",
+          "responseMode": "lastNode"
+        }
+      }
+    },
+    {
+      "id": "b6778e84-e316-4dd3-937b-40ae662a5c01",
+      "name": "Split Files",
+      "notes": "Why Code: splits the binary properties of one upload into one item per file and stamps a shared batch_id.",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// Why Code: splits the N binary properties of one upload (form or chat) into N items,\n// one file each, and stamps a shared batch_id. No native node splits binary properties into items.\nconst MAX_FILES = 20;\nconst ALLOWED = /^image\\/(jpe?g|png)$/i;\nconst source = $('On form submission').isExecuted ? 'form' : 'chat';\nconst batch_id = 'B' + $now.toFormat('yyyyMMdd-HHmmss') + '-' + Math.random().toString(36).slice(2, 6);\nconst started_at = Date.now();\nconst binary = $input.first().binary ?? {};\nconst files = [];\nconst skipped = [];\nfor (const key of Object.keys(binary)) {\n  const bin = binary[key];\n  const name = bin.fileName || key;\n  if (!ALLOWED.test(bin.mimeType || '')) { skipped.push({ file_name: name, reason: '格式不支援，僅限 JPG / PNG' }); continue; }\n  if (files.length >= MAX_FILES) { skipped.push({ file_name: name, reason: '超過單批上限 ' + MAX_FILES + ' 張' }); continue; }\n  files.push({ name, bin });\n}\nconst meta = { batch_id, source, started_at, skipped };\nif (files.length === 0) return [{ json: { ...meta, no_files: true } }];\nreturn files.map(({ name, bin }) => ({ json: { ...meta, file_name: name }, binary: { data: bin } }));\n"
+      }
+    },
+    {
+      "id": "f27ddca4-1573-4986-a774-f7ce5b23a4da",
+      "name": "Has Files?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        460,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c9960df5-b15b-4f68-b8d0-ab5937ab3d68",
+              "leftValue": "={{ $json.no_files === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "fcc6b8f7-522f-4eea-8c41-8a478740d057",
+      "name": "Process Document",
+      "notes": "Calls 「OCR Demo: 處理單張進貨單據」 once per file. Errors in one file do not stop the batch.",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "onError": "continueRegularOutput",
+      "position": [
+        680,
+        0
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "l1VuHHE49q70zbMH",
+          "mode": "id"
+        },
+        "mode": "each",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "b023841c-7e84-4606-8717-195c1d98bd90",
+      "name": "Build Summary",
+      "notes": "Why Code: one node aggregates per-document results into counts, an HTML table (form) and a text reply (chat).",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// Why Code: turns the per-document results into one batch summary (counts + an HTML table\n// for the form page + a markdown text for chat). Replaces Aggregate + several formatting Set nodes.\nconst meta = $('Split Files').first().json;\nconst files = meta.no_files ? [] : $('Split Files').all().map((i) => i.json.file_name);\nconst outputs = meta.no_files ? [] : $input.all();\nconst esc = (s) => String(s ?? '').replace(/[&<>\"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\nconst LABEL = { auto: '自動入庫', review: '待覆核', rejected: '退回', failed: '處理失敗' };\nconst failReason = (err) => {\n  const msg = String(err?.message ?? err ?? '');\n  if (!msg) return '子流程無回應';\n  if (/image/i.test(msg)) return '圖片無法讀取，檔案可能損毀（' + msg + '）';\n  return '處理失敗（' + msg + '）';\n};\nconst rows = files.map((file_name, i) => {\n  const r = outputs[i]?.json?.result;\n  if (!r) return { file_name, route: 'failed', reason: failReason(outputs[i]?.json?.error), PO_NO: '', total_price: 0, deleted_items: 0, intake_p: null, po_p: null };\n  return { ...r, file_name };\n});\nconst count = (route) => rows.filter((r) => r.route === route).length;\nconst counts = { auto: count('auto'), review: count('review'), rejected: count('rejected'), failed: count('failed') };\nconst seconds = Math.round((Date.now() - meta.started_at) / 1000);\nconst pct = (p) => (typeof p === 'number' ? Math.round(p * 100) + '%' : '—');\nconst money = (n) => (n ? Number(n).toLocaleString('en-US') : '—');\n\nconst COLOR = { auto: '#1a7f37', review: '#9a6700', rejected: '#cf222e', failed: '#6e7781' };\nconst tr = rows.map((r) => '<tr><td>' + esc(r.file_name) + '</td><td><b style=\"color:' + COLOR[r.route] + '\">' + LABEL[r.route] + '</b></td><td>' + esc(r.PO_NO || '—') + '</td><td class=\"n\">' + money(r.total_price) + '</td><td class=\"n\">' + (r.deleted_items || 0) + '</td><td>' + esc(r.reason || '') + '</td><td class=\"n\">' + pct(r.intake_p) + ' / ' + pct(r.po_p) + '</td></tr>').join('');\nconst skippedHtml = meta.skipped.length ? '<p class=\"muted\">略過 ' + meta.skipped.length + ' 個檔案：' + meta.skipped.map((s) => esc(s.file_name) + '（' + esc(s.reason) + '）').join('、') + '</p>' : '';\nconst html = '<!doctype html><html lang=\"zh-Hant\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>辨識結果</title><style>'\n  + 'body{font-family:system-ui,\"Noto Sans TC\",sans-serif;margin:24px auto;max-width:1000px;padding:0 16px;color:#1f2328;background:#fff}'\n  + 'h1{font-size:22px;margin:0 0 4px}.muted{color:#656d76;font-size:14px}.chips{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}'\n  + '.chip{border:1px solid #d0d7de;border-radius:6px;padding:6px 12px;font-size:14px}.wrap{overflow-x:auto}'\n  + 'table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid #d8dee4;padding:8px;text-align:left;vertical-align:top}'\n  + 'th{background:#f6f8fa;white-space:nowrap}td.n{text-align:right;white-space:nowrap}a{color:#0969da}'\n  + '</style></head><body><h1>批次辨識結果</h1><div class=\"muted\">批次 ' + esc(meta.batch_id) + '・共 ' + rows.length + ' 張・耗時 ' + seconds + ' 秒</div>'\n  + '<div class=\"chips\"><span class=\"chip\">✅ 自動入庫 ' + counts.auto + '</span><span class=\"chip\">⚠️ 待覆核 ' + counts.review + '</span><span class=\"chip\">⛔ 退回 ' + counts.rejected + '</span>' + (counts.failed ? '<span class=\"chip\">❌ 失敗 ' + counts.failed + '</span>' : '') + '</div>'\n  + (rows.length ? '<div class=\"wrap\"><table><thead><tr><th>檔名</th><th>結果</th><th>PO 單號</th><th>總價格</th><th>刪除品項</th><th>原因</th><th>單據 / 5100 機率</th></tr></thead><tbody>' + tr + '</tbody></table></div>' : '<p>沒有可辨識的圖片檔。</p>')\n  + skippedHtml + '<p class=\"muted\">機率由 Microsoft-Decision-1.1 判斷；明細已寫入 OCR_DEMO_RESULTS / OCR_DEMO_ITEMS。</p></body></html>';\n\nconst icon = { auto: '✅', review: '⚠️', rejected: '⛔', failed: '❌' };\nconst text = '**批次 ' + meta.batch_id + '**（' + rows.length + ' 張，' + seconds + ' 秒）\\n'\n  + '自動入庫 ' + counts.auto + '・待覆核 ' + counts.review + '・退回 ' + counts.rejected + (counts.failed ? '・失敗 ' + counts.failed : '') + '\\n\\n'\n  + (rows.length ? rows.map((r) => icon[r.route] + ' ' + r.file_name + '：' + LABEL[r.route] + (r.PO_NO ? '，PO ' + r.PO_NO : '') + (r.total_price ? '，總價 ' + money(r.total_price) : '') + (r.reason ? '（' + r.reason + '）' : '')).join('\\n') : '沒有可辨識的圖片檔，請上傳 JPG 或 PNG。')\n  + (meta.skipped.length ? '\\n\\n略過：' + meta.skipped.map((s) => s.file_name + '（' + s.reason + '）').join('、') : '');\n\nreturn [{ json: { batch_id: meta.batch_id, source: meta.source, total: rows.length, ...counts, seconds, rows, skipped: meta.skipped, html, text } }];\n"
+      }
+    },
+    {
+      "id": "53e547d7-7802-4538-9502-058feedb0f06",
+      "name": "From Form?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1120,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "369b1a75-a703-4e92-a0c0-37187de08d4a",
+              "leftValue": "={{ $json.source }}",
+              "rightValue": "form",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1c72feb0-e8ab-4fdf-908a-b767a4359ba3",
+      "name": "Show Results",
+      "webhookId": "a044b9f7-0a1a-4405-9c49-e56f546c8801",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        1340,
+        0
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "showText",
+        "responseText": "={{ $json.html }}"
+      }
+    },
+    {
+      "id": "bf6635e4-6549-4708-84a9-bed5e00b05c1",
+      "name": "Chat Reply",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1340,
+        220
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e9ff8d42-23ba-457e-8a8a-1e34afb92b02",
+              "name": "output",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Split Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Split Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Files": {
+      "main": [
+        [
+          {
+            "node": "Has Files?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Files?": {
+      "main": [
+        [
+          {
+            "node": "Process Document",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Document": {
+      "main": [
+        [
+          {
+            "node": "Build Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Summary": {
+      "main": [
+        [
+          {
+            "node": "From Form?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "From Form?": {
+      "main": [
+        [
+          {
+            "node": "Show Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Chat Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
