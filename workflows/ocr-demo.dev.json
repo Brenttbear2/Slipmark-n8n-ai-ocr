@@ -1,0 +1,2073 @@
+{
+  "name": "OCR Demo: 單據批次辨識",
+  "nodes": [
+    {
+      "id": "6d71d9bb-6cc4-45df-90e5-f51533b1881e",
+      "name": "On form submission",
+      "webhookId": "706ed2e2-3ffd-4212-b376-c71a17f6a525",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "formTitle": "OCR Demo 批次上傳單據",
+        "formDescription": "一次選取多張進貨單據照片（JPG / PNG，單批最多 20 張）。系統會先用 Microsoft-Decision-1.1 篩掉非單據，再逐張 OCR 並檢查金額，完成後顯示結果。",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "單據圖片",
+              "fieldType": "file",
+              "multipleFiles": true,
+              "acceptFileTypes": ".jpg,.jpeg,.png",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "path": "ocr-demo-upload",
+          "buttonLabel": "開始辨識",
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "ae26b5f1-b317-404b-98e5-1d249969a792",
+      "name": "When chat message received",
+      "webhookId": "a2eafe36-fdf4-4d75-b903-225abc615582",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "options": {
+          "allowFileUploads": true,
+          "allowedFilesMimeTypes": "image/jpeg,image/png",
+          "responseMode": "lastNode"
+        }
+      }
+    },
+    {
+      "id": "c1f84f6f-cd6e-497c-825f-a30613cbb73c",
+      "name": "Has Files?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "89a42bc2-da10-40eb-be40-9d265e8e6cfc",
+              "leftValue": "={{ Object.keys($binary ?? {}).length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2b3daee6-4b3e-4d72-b16d-8c1249ad9c03",
+      "name": "No Files Reply",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6aee2f49-6875-4d02-93ea-1d3e777c7080",
+              "name": "output",
+              "type": "string",
+              "value": "請附上單據圖片（JPG / PNG）再送出。"
+            }
+          ]
+        },
+        "options": {
+          "ignoreConversionErrors": true
+        }
+      }
+    },
+    {
+      "id": "57a8776c-37b9-430d-ab30-346d458c03da",
+      "name": "Split Files",
+      "notes": "One item per uploaded file (splits the binary properties).",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        460,
+        100
+      ],
+      "parameters": {
+        "fieldToSplitOut": "$binary",
+        "include": "noOtherFields",
+        "options": {
+          "includeBinary": true
+        }
+      }
+    },
+    {
+      "id": "28fa3afc-5e7a-4d53-bba7-64f92e8623c5",
+      "name": "Limit 20 Files",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        680,
+        100
+      ],
+      "parameters": {
+        "maxItems": 20
+      }
+    },
+    {
+      "id": "1f69c8c2-db97-4f23-8789-20651e4b7249",
+      "name": "Batch Info",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        900,
+        100
+      ],
+      "parameters": {
+        "includeOtherFields": true,
+        "include": "all",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "48a2675b-80c1-4156-9344-18ed79d60f0f",
+              "name": "batch_id",
+              "type": "string",
+              "value": "={{ 'B' + $today.toFormat('yyyyMMdd') + '-' + $execution.id }}"
+            },
+            {
+              "id": "08aa8902-ac1c-4c5a-a048-625f7aa4e957",
+              "name": "file_name",
+              "type": "string",
+              "value": "={{ $binary[Object.keys($binary)[0]].fileName }}"
+            },
+            {
+              "id": "5ceb9cd5-ca9d-45ee-9735-8ff0655d3f5a",
+              "name": "source",
+              "type": "string",
+              "value": "={{ $('On form submission').isExecuted ? 'form' : 'chat' }}"
+            },
+            {
+              "id": "ddeb970b-985a-400d-9593-6aff928cbca3",
+              "name": "started_at",
+              "type": "number",
+              "value": "={{ $now.toMillis() }}"
+            }
+          ]
+        },
+        "options": {
+          "stripBinary": false,
+          "ignoreConversionErrors": true
+        }
+      }
+    },
+    {
+      "id": "e829f01a-022b-4d83-bee7-b5889a38dbc6",
+      "name": "Loop Over Files",
+      "notes": "One file per iteration; each file writes its result row before the next starts.",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1140,
+        100
+      ],
+      "parameters": {
+        "options": {}
+      }
+    },
+    {
+      "id": "40ce2b40-cf81-4115-a4d2-36b6109737f0",
+      "name": "Check Image",
+      "notes": "Reads image size. A corrupt file continues with an error field → Route sends it to 失敗.",
+      "type": "n8n-nodes-base.editImage",
+      "typeVersion": 2,
+      "onError": "continueRegularOutput",
+      "position": [
+        1380,
+        100
+      ],
+      "parameters": {
+        "operation": "information",
+        "dataPropertyName": "={{ Object.keys($binary)[0] }}"
+      }
+    },
+    {
+      "id": "dbc9a306-d1b4-4889-ba7f-03aa1b895dce",
+      "name": "Normalize For Decision",
+      "notes": "Decision-1.1 accepts PNG/JPEG 280-1568 px per side. Copy to binary \"small\"; the OCR agent keeps the original.",
+      "type": "n8n-nodes-base.editImage",
+      "typeVersion": 2,
+      "onError": "continueRegularOutput",
+      "position": [
+        1600,
+        260
+      ],
+      "parameters": {
+        "operation": "resize",
+        "dataPropertyName": "={{ Object.keys($binary)[0] }}",
+        "width": 1568,
+        "height": 1568,
+        "resizeOption": "onlyIfLarger",
+        "options": {
+          "format": "jpeg",
+          "quality": 90,
+          "destinationKey": "small"
+        }
+      }
+    },
+    {
+      "id": "3a684cf2-783d-466f-a8ab-6743e5341185",
+      "name": "Decision Image Base64",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "onError": "continueRegularOutput",
+      "position": [
+        1820,
+        260
+      ],
+      "parameters": {
+        "operation": "binaryToPropery",
+        "binaryPropertyName": "small",
+        "destinationKey": "img_small",
+        "options": {
+          "keepSource": "json"
+        }
+      }
+    },
+    {
+      "id": "ce6e0029-ed05-4142-ba4d-b0bed2ec2951",
+      "name": "Gate A Decision",
+      "notes": "Why HTTP: n8n has no native node for the OpenRouter Decisions API. Gate A: intake (supplier slip?) + has_po_no. Failures fall through to OCR and the document is routed to review.",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "onError": "continueRegularOutput",
+      "position": [
+        2040,
+        260
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/alpha/decisions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openRouterApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"microsoft/microsoft-decision-1.1\",\n  \"state\": [\n    \"以下是一張收貨時拍攝或掃描的供應商單據圖片：\",\n    { \"type\": \"image_url\", \"image_url\": { \"url\": \"data:image/jpeg;base64,{{ $json.img_small }}\" } }\n  ],\n  \"questions\": {\n    \"intake\": {\n      \"type\": \"choice\",\n      \"instructions\": \"這張圖片能否進行進貨單據辨識？\",\n      \"criteria\": {\n        \"ok\": \"供應商的進貨單據（送貨單、出貨單、交貨單、銷貨單、估價單、發票等），有品項明細\",\n        \"not_doc\": \"不是進貨單據（商品照片、空白頁或其他文件）\",\n        \"unreadable\": \"是單據，但模糊、嚴重裁切或無法辨識\"\n      }\n    },\n    \"has_po_no\": {\n      \"type\": \"noul\",\n      \"instructions\": \"單據上是否有以 5100 開頭的 10 碼採購單編號（通常為手寫）？\"\n    }\n  }\n}",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "openRouterApi": {
+          "id": "aa5tnqyliRGqJqCu",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "id": "a2984678-6781-40b1-84de-13ca05836500",
+      "name": "Merge Gate A",
+      "notes": "Input 1 = original item (keeps the full-resolution binary for OCR); input 2 = gate A response.",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2260,
+        100
+      ],
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      }
+    },
+    {
+      "id": "43a487d2-93cc-4d85-8b34-d3cf9fbc6fdd",
+      "name": "Read Gate A",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2480,
+        100
+      ],
+      "parameters": {
+        "includeOtherFields": true,
+        "include": "all",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ab1acd22-1b5b-42eb-8a37-d9c79fad1771",
+              "name": "batch_id",
+              "type": "string",
+              "value": "={{ $('Loop Over Files').item.json.batch_id }}"
+            },
+            {
+              "id": "8b7ee9d9-21a5-4487-9eb4-0a9856969e9b",
+              "name": "file_name",
+              "type": "string",
+              "value": "={{ $('Loop Over Files').item.json.file_name }}"
+            },
+            {
+              "id": "4bd9378f-9c0d-4dd3-a036-94558916933a",
+              "name": "image_ok",
+              "type": "boolean",
+              "value": "={{ !!$json.size }}"
+            },
+            {
+              "id": "cb071523-8730-42b1-bc9e-ac9ee48f0b19",
+              "name": "image_error",
+              "type": "string",
+              "value": "={{ String($json.error?.message ?? $json.error ?? '') }}"
+            },
+            {
+              "id": "3bfd9913-2358-4fe7-b3c7-6c7074e34a84",
+              "name": "gate_ok",
+              "type": "boolean",
+              "value": "={{ $json.statusCode === 200 && !!$json.body?.answers }}"
+            },
+            {
+              "id": "e3866493-41d2-4cae-b420-598a22486423",
+              "name": "intake",
+              "type": "string",
+              "value": "={{ $json.body?.answers?.intake?.choice ?? 'unknown' }}"
+            },
+            {
+              "id": "f0eac28a-c873-4156-a3a1-26ee1648a2c2",
+              "name": "intake_p",
+              "type": "number",
+              "value": "={{ Math.round((($json.body?.answers?.intake?.probabilities ?? {})[$json.body?.answers?.intake?.choice] ?? 0) * 1000) / 1000 }}"
+            },
+            {
+              "id": "dfc1d50e-75b9-4136-b621-3cc734bb5acb",
+              "name": "po_p",
+              "type": "number",
+              "value": "={{ typeof $json.body?.answers?.has_po_no?.noul === 'number' ? Math.round($json.body.answers.has_po_no.noul * 1000) / 1000 : null }}"
+            }
+          ]
+        },
+        "options": {
+          "stripBinary": false,
+          "ignoreConversionErrors": true
+        }
+      }
+    },
+    {
+      "id": "ead9c24b-877f-403c-bab3-6eee598eca58",
+      "name": "Route",
+      "notes": "失敗 = image unreadable｜退回 = Decision says not_doc / unreadable with p ≥ 0.7｜辨識 = everything else → OCR",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        2720,
+        100
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "outputKey": "失敗",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "a7bde86b-3863-4208-bf94-e35085c5cd23",
+                    "leftValue": "={{ !$json.image_ok }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "outputKey": "退回",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "15cca1e5-d5eb-4897-8fa4-3037aa523553",
+                    "leftValue": "={{ $json.gate_ok && ['not_doc', 'unreadable'].includes($json.intake) && $json.intake_p >= 0.7 }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "辨識"
+        }
+      }
+    },
+    {
+      "id": "01a597c8-25d8-40d5-9888-4b99d7329fcc",
+      "name": "Rejected Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2960,
+        40
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "afe73068-f950-43e9-801b-c3ca5d6b67af",
+              "name": "batch_id",
+              "type": "string",
+              "value": "={{ $json.batch_id }}"
+            },
+            {
+              "id": "b8fdbc77-7f24-4133-818e-f5d620f149d0",
+              "name": "file_name",
+              "type": "string",
+              "value": "={{ $json.file_name }}"
+            },
+            {
+              "id": "dee1ef2f-abaa-4265-8fc6-85e19d07ce7e",
+              "name": "PO_NO",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "47eec84f-de98-4b5c-8c0f-112ccc234dd3",
+              "name": "route",
+              "type": "string",
+              "value": "rejected"
+            },
+            {
+              "id": "138071c9-c740-4d98-999a-95aac65a3ba2",
+              "name": "reason",
+              "type": "string",
+              "value": "={{ $json.intake === 'not_doc' ? '非進貨單據' : '影像不清，請重新拍攝' }}"
+            },
+            {
+              "id": "c37d23ad-9873-437b-8160-1674de0a0657",
+              "name": "intake",
+              "type": "string",
+              "value": "={{ $json.intake }}"
+            },
+            {
+              "id": "a5939dbc-3f21-4a7d-9ffa-5af7e00b65ad",
+              "name": "intake_p",
+              "type": "number",
+              "value": "={{ $json.intake_p }}"
+            },
+            {
+              "id": "07829ab2-1560-41b0-b999-107141851073",
+              "name": "po_p",
+              "type": "number",
+              "value": "={{ $json.po_p }}"
+            },
+            {
+              "id": "45a05632-1b40-4186-af2e-1d1e9c22aec9",
+              "name": "total_price",
+              "type": "number",
+              "value": 0
+            },
+            {
+              "id": "5606d8b7-00b7-412a-a1b0-bf9eb601ff5b",
+              "name": "deleted_items",
+              "type": "number",
+              "value": 0
+            }
+          ]
+        },
+        "options": {
+          "ignoreConversionErrors": true
+        }
+      }
+    },
+    {
+      "id": "5f0c6bb9-8650-4502-b1ef-ab1c7ebd0bcb",
+      "name": "Failed Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2960,
+        -160
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "98403e5d-7948-4806-aebb-f3e0e311a6de",
+              "name": "batch_id",
+              "type": "string",
+              "value": "={{ $json.batch_id }}"
+            },
+            {
+              "id": "2ed2baa6-9498-4502-a5e5-fbeb975bb2d3",
+              "name": "file_name",
+              "type": "string",
+              "value": "={{ $json.file_name }}"
+            },
+            {
+              "id": "07bcf94c-c5a6-4d5f-aa30-dbaeb343e19b",
+              "name": "PO_NO",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "54173a1e-3157-4bfe-9571-79c543780c0b",
+              "name": "route",
+              "type": "string",
+              "value": "failed"
+            },
+            {
+              "id": "06498bb6-3ded-4710-a68a-227658a31f73",
+              "name": "reason",
+              "type": "string",
+              "value": "={{ '圖片無法讀取，檔案可能損毀（' + $json.image_error + '）' }}"
+            },
+            {
+              "id": "001e90ef-ef85-49e6-9845-07d6dbea2e4c",
+              "name": "intake",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "f6a80027-4bdb-45e9-ac3a-d45e303331f7",
+              "name": "intake_p",
+              "type": "number",
+              "value": "={{ null }}"
+            },
+            {
+              "id": "9f8cfba9-9055-4e22-90ae-4ac0e3979fb3",
+              "name": "po_p",
+              "type": "number",
+              "value": "={{ null }}"
+            },
+            {
+              "id": "8ccaab09-5583-4434-ba61-fc5ab1c86507",
+              "name": "total_price",
+              "type": "number",
+              "value": 0
+            },
+            {
+              "id": "7c0b637f-bc02-470e-8957-10b3ff524034",
+              "name": "deleted_items",
+              "type": "number",
+              "value": 0
+            }
+          ]
+        },
+        "options": {
+          "ignoreConversionErrors": true
+        }
+      }
+    },
+    {
+      "id": "f2f5b3d1-5011-49b3-be10-d912dd228d2b",
+      "name": "OCR Agent",
+      "notes": "OCR on the ORIGINAL full-resolution image (from the trigger item). Marks per-item 已刪除 (strikethrough). Prompt validated in spike round 4 (3/3 correct).",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "onError": "continueRegularOutput",
+      "position": [
+        2960,
+        300
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "請對上傳的單據圖片進行 OCR 辨識與結構化資料擷取，依照下方 Output Format 回填各欄位，僅輸出 JSON，不要輸出任何其他文字。\n\n擷取規則：\n1. 單據為供應商的進貨單據（送貨單、出貨單、交貨單、銷貨單、估價單、發票等）。\n2. 採購單編號：單據上手寫或印製、以 5100 開頭的 10 碼數字。其他編號（例如 5000 開頭的手寫編號、單據編號、發票號碼）一律忽略。找不到時填 ''。\n3. 品項名稱：表格中的每一筆品項，依原順序擷取為陣列。\n4. 刪除線：逐筆檢查。若某一筆品項整列被手寫的線劃掉，該筆的「已刪除」填 true，否則填 false。只要有任何一筆已刪除，「備註」填 '已刪除'，否則填 ''。\n5. 送貨日期：統一為西元 YYYY/MM/DD；民國年請加 1911（例如 114/7/14 → 2025/07/14）。\n6. 總價格：單據上的總計金額（含稅）。若印刷的總計被劃掉並有手寫更正，以手寫更正值為準。被劃掉的品項不影響此欄位，照單據上的數字填寫。\n7. 稅金：單據上的營業稅或稅額；沒有則填 0。\n8. 數值欄位無法辨識填 0，字串欄位無法辨識填 ''，不得省略任何 key。數值保留單據上的原始數字，不要自行重新計算。\n\n# Output Format\n{\n  \"品項名稱\": [\n    {\"項目\": \"string\", \"單價\": 數值, \"數量\": 數值, \"單位\": \"string\", \"已刪除\": true 或 false}\n  ],\n  \"採購單編號\": \"string（5100 開頭 10 碼）\",\n  \"送貨日期\": \"string（YYYY/MM/DD）\",\n  \"稅金\": 數值,\n  \"總價格\": 數值,\n  \"備註\": \"'' 或 '已刪除'\"\n}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "你是ai ocr專家。你的目標是讀取圖片內容，請嚴格按照schema要求填回對應各欄位，並輸出為JSON格式。並不要輸出其他不相關內容\n"
+        }
+      }
+    },
+    {
+      "id": "3f26e952-0a6f-4236-8d3e-ab785356e4b4",
+      "name": "OCR Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        2880,
+        520
+      ],
+      "parameters": {
+        "model": "google/gemini-4-hydrogen",
+        "options": {
+          "reasoningEffort": "low",
+          "temperature": 0.5,
+          "topP": 0.7
+        }
+      },
+      "credentials": {
+        "openRouterApi": {
+          "id": "aa5tnqyliRGqJqCu",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "id": "c035b0e3-48ab-432d-934c-efa715b066e4",
+      "name": "OCR Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        3100,
+        520
+      ],
+      "parameters": {
+        "jsonSchemaExample": "{\n\"品項名稱\": [\n{\"項目\": \"可樂\", \"單價\": 120, \"數量\": 1, \"單位\": \"罐\", \"已刪除\": false},\n{\"項目\": \"蔬菜\", \"單價\": 90, \"數量\": 1, \"單位\": \"包\", \"已刪除\": true}\n],\n\"採購單編號\": \"5100012345\",\n\"送貨日期\": \"2025/07/14\",\n\"稅金\": 10,\n\"總價格\": 220,\n\"備註\": \"已刪除\"\n}",
+        "autoFix": true
+      }
+    },
+    {
+      "id": "feffe7b8-efe0-4098-a629-dd5e3242435e",
+      "name": "OCR Fix Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        3100,
+        700
+      ],
+      "parameters": {
+        "model": "google/gemini-2.5-flash-lite",
+        "options": {}
+      },
+      "credentials": {
+        "openRouterApi": {
+          "id": "aa5tnqyliRGqJqCu",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "id": "32388a8c-beb0-49fa-a483-715604e4a321",
+      "name": "Split OCR Items",
+      "notes": "Always outputs at least one item so the loop continues even with 0 items / OCR failure.",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "position": [
+        3360,
+        300
+      ],
+      "parameters": {
+        "fieldToSplitOut": "output.品項名稱",
+        "include": "noOtherFields",
+        "options": {}
+      }
+    },
+    {
+      "id": "9528f91f-1f6b-4eb4-846c-01ec2ddac8ad",
+      "name": "Line Amounts",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3580,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6d632b4d-29e1-4980-9457-7dfef14de751",
+              "name": "item_name",
+              "type": "string",
+              "value": "={{ $json['項目'] ?? '' }}"
+            },
+            {
+              "id": "49ab1da4-16e5-4507-b54c-262f85dbda8f",
+              "name": "deleted",
+              "type": "boolean",
+              "value": "={{ $json['已刪除'] === true }}"
+            },
+            {
+              "id": "e3f73cb7-5c63-44aa-9437-89c5a838fd7e",
+              "name": "line",
+              "type": "number",
+              "value": "={{ Math.round((Number($json['單價']) || 0) * (Number($json['數量']) || 0)) }}"
+            },
+            {
+              "id": "9d39fdf7-91cf-4f68-8938-12a58b0911af",
+              "name": "line_active",
+              "type": "number",
+              "value": "={{ $json['已刪除'] === true ? 0 : Math.round((Number($json['單價']) || 0) * (Number($json['數量']) || 0)) }}"
+            },
+            {
+              "id": "15d2246f-f48d-4a8c-8b5c-4a67a4b369b2",
+              "name": "deleted_n",
+              "type": "number",
+              "value": "={{ $json['已刪除'] === true ? 1 : 0 }}"
+            },
+            {
+              "id": "ff8ab036-34e2-479e-9fd3-e5c50bec6875",
+              "name": "item_n",
+              "type": "number",
+              "value": "={{ $json['項目'] === undefined ? 0 : 1 }}"
+            }
+          ]
+        },
+        "options": {
+          "ignoreConversionErrors": true
+        }
+      }
+    },
+    {
+      "id": "5d84bae7-5b06-4555-89a9-c12cf6a5797a",
+      "name": "Real Items Only",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        3800,
+        160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "744188f2-1452-49d7-ae40-cabb41133dec",
+              "leftValue": "={{ $json.item_n === 1 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4249a042-4ff8-4680-a1f3-691869f3e0ff",
+      "name": "Write Item Rows",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4020,
+        160
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "CfonWvfPsTnutI6Z",
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "PO_NO": "={{ Number(String(($('OCR Agent').first().json.output ?? {})['採購單編號'] ?? '').trim()) || null }}",
+            "Total_price": "={{ Number(($('OCR Agent').first().json.output ?? {})['總價格']) || 0 }}",
+            "Items": "={{ $json.item_name }}",
+            "Deleted": "={{ $json.deleted }}",
+            "batch_id": "={{ $('Read Gate A').first().json.batch_id }}",
+            "file_name": "={{ $('Read Gate A').first().json.file_name }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "PO_NO",
+              "displayName": "PO_NO",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Total_price",
+              "displayName": "Total_price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Items",
+              "displayName": "Items",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Deleted",
+              "displayName": "Deleted",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "batch_id",
+              "displayName": "batch_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "file_name",
+              "displayName": "file_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5b8409ab-78c9-4a49-a822-501e99e670ef",
+      "name": "Sum Lines",
+      "type": "n8n-nodes-base.summarize",
+      "typeVersion": 1.1,
+      "position": [
+        3800,
+        420
+      ],
+      "parameters": {
+        "fieldsToSummarize": {
+          "values": [
+            {
+              "aggregation": "sum",
+              "field": "line"
+            },
+            {
+              "aggregation": "sum",
+              "field": "line_active"
+            },
+            {
+              "aggregation": "sum",
+              "field": "deleted_n"
+            },
+            {
+              "aggregation": "sum",
+              "field": "item_n"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "0a18690a-0b26-447f-bc4b-c3a8bced036f",
+      "name": "Collect Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4020,
+        420
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f24b6312-8215-4fe9-8447-45c05de25d74",
+              "name": "batch_id",
+              "type": "string",
+              "value": "={{ $('Read Gate A').first().json.batch_id }}"
+            },
+            {
+              "id": "33dcbaa0-4c68-409e-ab39-eb46319bc254",
+              "name": "file_name",
+              "type": "string",
+              "value": "={{ $('Read Gate A').first().json.file_name }}"
+            },
+            {
+              "id": "90482f37-6b98-4be6-8ae1-03c8807f08e1",
+              "name": "gate_ok",
+              "type": "boolean",
+              "value": "={{ $('Read Gate A').first().json.gate_ok }}"
+            },
+            {
+              "id": "8ffc6281-6bda-4c60-95b8-07e423d5574f",
+              "name": "intake",
+              "type": "string",
+              "value": "={{ $('Read Gate A').first().json.intake }}"
+            },
+            {
+              "id": "74da04f0-f96c-45a7-8682-18d5e1d9c194",
+              "name": "intake_p",
+              "type": "number",
+              "value": "={{ $('Read Gate A').first().json.intake_p }}"
+            },
+            {
+              "id": "21f9c1dd-573d-49a8-bbaa-a0a05885c6a9",
+              "name": "po_p",
+              "type": "number",
+              "value": "={{ $('Read Gate A').first().json.po_p }}"
+            },
+            {
+              "id": "bff12839-c1f0-4c67-8bbc-ad7ecefbc869",
+              "name": "ocr_ok",
+              "type": "boolean",
+              "value": "={{ Array.isArray(($('OCR Agent').first().json.output ?? {})['品項名稱']) }}"
+            },
+            {
+              "id": "a2f14133-84c4-49f4-9014-013002427f55",
+              "name": "PO_NO",
+              "type": "string",
+              "value": "={{ String(($('OCR Agent').first().json.output ?? {})['採購單編號'] ?? '').trim() }}"
+            },
+            {
+              "id": "819d2281-d22d-4538-8ce3-0e7671e8de44",
+              "name": "total_price",
+              "type": "number",
+              "value": "={{ Number(($('OCR Agent').first().json.output ?? {})['總價格']) || 0 }}"
+            },
+            {
+              "id": "637856d7-44d6-42d2-861f-cf79217b5455",
+              "name": "tax",
+              "type": "number",
+              "value": "={{ Number(($('OCR Agent').first().json.output ?? {})['稅金']) || 0 }}"
+            },
+            {
+              "id": "a8dfb802-f5a6-4dc9-a663-a45e8cc2945b",
+              "name": "sum_all",
+              "type": "number",
+              "value": "={{ $json.sum_line }}"
+            },
+            {
+              "id": "29608552-2390-47e7-b207-243aad6d5bc8",
+              "name": "sum_active",
+              "type": "number",
+              "value": "={{ $json.sum_line_active }}"
+            },
+            {
+              "id": "47b91338-e72b-4b8f-8803-22602612bcb0",
+              "name": "deleted_items",
+              "type": "number",
+              "value": "={{ $json.sum_deleted_n }}"
+            },
+            {
+              "id": "5b652409-41f8-4e57-b612-4fc7a4d58d14",
+              "name": "item_count",
+              "type": "number",
+              "value": "={{ $json.sum_item_n }}"
+            }
+          ]
+        },
+        "options": {
+          "ignoreConversionErrors": true
+        }
+      }
+    },
+    {
+      "id": "f19fa264-ad05-4170-936e-cb72296afa0d",
+      "name": "Check Rules",
+      "notes": "R1 PO = 5100 + 6 digits｜R2 sum(round(單價×數量)) + 稅金 ≈ 總價格 (±1, with or without deleted items)｜R3 required fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4240,
+        420
+      ],
+      "parameters": {
+        "includeOtherFields": true,
+        "include": "all",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "231e3e70-4933-4cbe-a2f0-a6d68162133e",
+              "name": "gate_note",
+              "type": "string",
+              "value": "={{ !$json.gate_ok ? 'Decision 呼叫失敗' : ($json.intake_p < 0.7 ? '單據類型不確定' : '') }}"
+            },
+            {
+              "id": "c8d932b2-7a01-4a6c-8242-501c64770262",
+              "name": "r1_fail",
+              "type": "boolean",
+              "value": "={{ $json.ocr_ok && !/^5100\\d{6}$/.test($json.PO_NO) }}"
+            },
+            {
+              "id": "e32ae078-3693-4824-a202-2f44ce886098",
+              "name": "r2_fail",
+              "type": "boolean",
+              "value": "={{ $json.ocr_ok && Math.abs($json.sum_all + $json.tax - $json.total_price) > 1 && Math.abs($json.sum_active + $json.tax - $json.total_price) > 1 }}"
+            },
+            {
+              "id": "76c5daf8-bcdd-4426-bd55-c8db36683c2b",
+              "name": "r3_fail",
+              "type": "boolean",
+              "value": "={{ $json.ocr_ok && ($json.item_count === 0 || !$json.PO_NO || $json.total_price <= 0) }}"
+            }
+          ]
+        },
+        "options": {
+          "ignoreConversionErrors": true
+        }
+      }
+    },
+    {
+      "id": "c10dee74-7884-4d6e-9ac4-5df979e9a99b",
+      "name": "OCR Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4460,
+        420
+      ],
+      "parameters": {
+        "includeOtherFields": true,
+        "include": "all",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "bd6e5a4d-4760-4283-bffe-c0dfd067dd9c",
+              "name": "reason",
+              "type": "string",
+              "value": "={{ [$json.gate_note, $json.ocr_ok ? '' : 'OCR 擷取失敗', $json.r1_fail ? 'R1 採購單編號格式不符' : '', $json.r2_fail ? 'R2 金額加總不符' : '', $json.r3_fail ? 'R3 必填欄位缺漏' : ''].filter(Boolean).join('；') }}"
+            },
+            {
+              "id": "943c1aa4-a72c-4245-bf8e-d44fc57e4a27",
+              "name": "route",
+              "type": "string",
+              "value": "={{ $json.gate_note || !$json.ocr_ok || $json.r1_fail || $json.r2_fail || $json.r3_fail ? 'review' : 'auto' }}"
+            }
+          ]
+        },
+        "options": {
+          "ignoreConversionErrors": true
+        }
+      }
+    },
+    {
+      "id": "e826bc12-43a5-4dec-8f93-b2406f02b79d",
+      "name": "Write Result Row",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        4700,
+        40
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "u0vMZI8Uw4bpjnyZ",
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "batch_id": "={{ $json.batch_id }}",
+            "file_name": "={{ $json.file_name }}",
+            "PO_NO": "={{ $json.PO_NO }}",
+            "route": "={{ $json.route }}",
+            "reason": "={{ $json.reason }}",
+            "intake": "={{ $json.intake }}",
+            "intake_p": "={{ $json.intake_p }}",
+            "po_p": "={{ $json.po_p }}",
+            "total_price": "={{ $json.total_price }}",
+            "deleted_items": "={{ $json.deleted_items }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "batch_id",
+              "displayName": "batch_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "file_name",
+              "displayName": "file_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "PO_NO",
+              "displayName": "PO_NO",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "route",
+              "displayName": "route",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "intake",
+              "displayName": "intake",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "intake_p",
+              "displayName": "intake_p",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "po_p",
+              "displayName": "po_p",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "total_price",
+              "displayName": "total_price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "deleted_items",
+              "displayName": "deleted_items",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e0c644da-f1de-477e-a3ca-0627a61e5148",
+      "name": "Display Rows",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1600,
+        -540
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "91fdfa41-74f8-44f7-8caf-d3d445e9e5e4",
+              "name": "檔名",
+              "type": "string",
+              "value": "={{ $json.file_name }}"
+            },
+            {
+              "id": "1931c361-5e0e-43f2-be11-334c4b668a01",
+              "name": "結果",
+              "type": "string",
+              "value": "={{ ({ auto: '✅ 自動入庫', review: '⚠️ 待覆核', rejected: '⛔ 退回', failed: '❌ 處理失敗' })[$json.route] ?? $json.route }}"
+            },
+            {
+              "id": "978d8a27-5c00-4d53-a0c7-ba4fd82dddfc",
+              "name": "PO 單號",
+              "type": "string",
+              "value": "={{ $json.PO_NO || '—' }}"
+            },
+            {
+              "id": "aeb921d4-77ec-4f25-93d2-c38082fe3ccd",
+              "name": "總價格",
+              "type": "string",
+              "value": "={{ $json.total_price ? $json.total_price.toLocaleString('en-US') : '—' }}"
+            },
+            {
+              "id": "75820ffb-f9bb-41d7-8a5b-fdc88a890b72",
+              "name": "刪除品項",
+              "type": "number",
+              "value": "={{ $json.deleted_items }}"
+            },
+            {
+              "id": "d119c8d9-743b-480a-b12c-7654b4ba06e7",
+              "name": "原因",
+              "type": "string",
+              "value": "={{ $json.reason || '' }}"
+            },
+            {
+              "id": "d6668120-8d5b-4bcc-b5a5-c82dd86f111d",
+              "name": "單據 / 5100 機率",
+              "type": "string",
+              "value": "={{ (typeof $json.intake_p === 'number' ? Math.round($json.intake_p * 100) + '%' : '—') + ' / ' + (typeof $json.po_p === 'number' ? Math.round($json.po_p * 100) + '%' : '—') }}"
+            }
+          ]
+        },
+        "options": {
+          "ignoreConversionErrors": true
+        }
+      }
+    },
+    {
+      "id": "c3ed9de1-8909-45a2-b9cb-dd327c4bf4c0",
+      "name": "HTML Table",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        1820,
+        -540
+      ],
+      "parameters": {
+        "operation": "convertToHtmlTable",
+        "options": {}
+      }
+    },
+    {
+      "id": "10727648-0180-48bc-be81-abcd4af6ef4e",
+      "name": "Count Flags",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1380,
+        -420
+      ],
+      "parameters": {
+        "includeOtherFields": true,
+        "include": "all",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5ff3b642-9864-482c-8fb4-60278b08f429",
+              "name": "file_name",
+              "type": "string",
+              "value": "={{ $json.file_name }}"
+            },
+            {
+              "id": "bae2f207-1881-46c1-8dac-2f617dc48527",
+              "name": "is_auto",
+              "type": "number",
+              "value": "={{ $json.route === 'auto' ? 1 : 0 }}"
+            },
+            {
+              "id": "9a2d7e22-6a82-451a-a1de-ac6e6020b827",
+              "name": "is_review",
+              "type": "number",
+              "value": "={{ $json.route === 'review' ? 1 : 0 }}"
+            },
+            {
+              "id": "7f33c69e-fdc8-4817-b567-eefd31edbf5f",
+              "name": "is_rejected",
+              "type": "number",
+              "value": "={{ $json.route === 'rejected' ? 1 : 0 }}"
+            },
+            {
+              "id": "ef63a978-1f1e-44b5-9ec8-869732d54f03",
+              "name": "is_failed",
+              "type": "number",
+              "value": "={{ $json.route === 'failed' ? 1 : 0 }}"
+            },
+            {
+              "id": "5ce30194-b3ab-4df1-8983-c6960592b606",
+              "name": "line",
+              "type": "string",
+              "value": "={{ ({ auto: '✅', review: '⚠️', rejected: '⛔', failed: '❌' })[$json.route] + ' ' + $json.file_name + '：' + ({ auto: '自動入庫', review: '待覆核', rejected: '退回', failed: '處理失敗' })[$json.route] + ($json.PO_NO ? '，PO ' + $json.PO_NO : '') + ($json.reason ? '（' + $json.reason + '）' : '') }}"
+            }
+          ]
+        },
+        "options": {
+          "ignoreConversionErrors": true
+        }
+      }
+    },
+    {
+      "id": "fdd67c76-4a34-4bef-bac4-7ea9be6c2c3a",
+      "name": "Sum Batch",
+      "type": "n8n-nodes-base.summarize",
+      "typeVersion": 1.1,
+      "position": [
+        1700,
+        -320
+      ],
+      "parameters": {
+        "fieldsToSummarize": {
+          "values": [
+            {
+              "aggregation": "count",
+              "field": "file_name"
+            },
+            {
+              "aggregation": "sum",
+              "field": "is_auto"
+            },
+            {
+              "aggregation": "sum",
+              "field": "is_review"
+            },
+            {
+              "aggregation": "sum",
+              "field": "is_rejected"
+            },
+            {
+              "aggregation": "sum",
+              "field": "is_failed"
+            },
+            {
+              "aggregation": "concatenate",
+              "field": "line",
+              "separateBy": "other",
+              "customSeparator": "\n"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a11e83c2-a696-40ea-b0ed-608d562fda84",
+      "name": "Merge Summary",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2040,
+        -420
+      ],
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      }
+    },
+    {
+      "id": "d489dc72-6c5e-45ae-ae4c-87c5c3b33717",
+      "name": "Build Page",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2260,
+        -420
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "106fae27-9b11-460f-bbe5-499b827bafc9",
+              "name": "html",
+              "type": "string",
+              "value": "={{ '<!doctype html><html lang=\"zh-Hant\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>辨識結果</title><style>body{font-family:system-ui,\"Noto Sans TC\",sans-serif;margin:24px auto;max-width:1000px;padding:0 16px;color:#1f2328;background:#fff}h1{font-size:22px;margin:0 0 4px}.muted{color:#656d76;font-size:14px}.chips{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}.chip{border:1px solid #d0d7de;border-radius:6px;padding:6px 12px;font-size:14px}.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid #d8dee4;padding:8px;text-align:left;vertical-align:top}th{background:#f6f8fa;white-space:nowrap}</style></head><body><h1>批次辨識結果</h1><div class=\"muted\">批次 ' + $('Batch Info').first().json.batch_id + '・共 ' + $json.count_file_name + ' 張・耗時 ' + Math.round(($now.toMillis() - $('Batch Info').first().json.started_at) / 1000) + ' 秒</div><div class=\"chips\"><span class=\"chip\">✅ 自動入庫 ' + $json.sum_is_auto + '</span><span class=\"chip\">⚠️ 待覆核 ' + $json.sum_is_review + '</span><span class=\"chip\">⛔ 退回 ' + $json.sum_is_rejected + '</span><span class=\"chip\">❌ 失敗 ' + $json.sum_is_failed + '</span></div><div class=\"wrap\">' + $json.table + '</div><p class=\"muted\">機率由 Microsoft-Decision-1.1 判斷；明細已寫入 OCR_DEMO_RESULTS / OCR_DEMO_ITEMS。</p></body></html>' }}"
+            },
+            {
+              "id": "8240fe7b-2f77-43ff-8bec-08a39f7febc0",
+              "name": "text",
+              "type": "string",
+              "value": "={{ '**批次 ' + $('Batch Info').first().json.batch_id + '**（' + $json.count_file_name + ' 張，' + Math.round(($now.toMillis() - $('Batch Info').first().json.started_at) / 1000) + ' 秒）\\n自動入庫 ' + $json.sum_is_auto + '・待覆核 ' + $json.sum_is_review + '・退回 ' + $json.sum_is_rejected + '・失敗 ' + $json.sum_is_failed + '\\n\\n' + $json.concatenated_line }}"
+            }
+          ]
+        },
+        "options": {
+          "ignoreConversionErrors": true
+        }
+      }
+    },
+    {
+      "id": "6afcc8df-23be-43f8-abd5-046d2b94c052",
+      "name": "From Form?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2480,
+        -420
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "3d263fb2-5177-48a9-a492-e57bf5e7a94b",
+              "leftValue": "={{ $('Batch Info').first().json.source === 'form' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5ef880db-883a-43f5-96d5-c57fa274a912",
+      "name": "Show Results",
+      "webhookId": "24fcc4d4-3d69-4401-910a-cbd1006a7290",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        2720,
+        -520
+      ],
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "showText",
+        "responseText": "={{ $json.html }}"
+      }
+    },
+    {
+      "id": "8ceb63d0-ec36-4249-afd3-3723fb20cf66",
+      "name": "Chat Reply",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2720,
+        -320
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e9ff8d42-23ba-457e-8a8a-1e34afb92b02",
+              "name": "output",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Has Files?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Has Files?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Files?": {
+      "main": [
+        [
+          {
+            "node": "Split Files",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Files Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Files": {
+      "main": [
+        [
+          {
+            "node": "Limit 20 Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit 20 Files": {
+      "main": [
+        [
+          {
+            "node": "Batch Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch Info": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Files": {
+      "main": [
+        [
+          {
+            "node": "Count Flags",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Image": {
+      "main": [
+        [
+          {
+            "node": "Merge Gate A",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Normalize For Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize For Decision": {
+      "main": [
+        [
+          {
+            "node": "Decision Image Base64",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision Image Base64": {
+      "main": [
+        [
+          {
+            "node": "Gate A Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate A Decision": {
+      "main": [
+        [
+          {
+            "node": "Merge Gate A",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Gate A": {
+      "main": [
+        [
+          {
+            "node": "Read Gate A",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Gate A": {
+      "main": [
+        [
+          {
+            "node": "Route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route": {
+      "main": [
+        [
+          {
+            "node": "Failed Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rejected Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "OCR Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OCR Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "OCR Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OCR Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "OCR Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OCR Fix Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "OCR Output Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OCR Agent": {
+      "main": [
+        [
+          {
+            "node": "Split OCR Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split OCR Items": {
+      "main": [
+        [
+          {
+            "node": "Line Amounts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Line Amounts": {
+      "main": [
+        [
+          {
+            "node": "Real Items Only",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Sum Lines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Real Items Only": {
+      "main": [
+        [
+          {
+            "node": "Write Item Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sum Lines": {
+      "main": [
+        [
+          {
+            "node": "Collect Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Fields": {
+      "main": [
+        [
+          {
+            "node": "Check Rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Rules": {
+      "main": [
+        [
+          {
+            "node": "OCR Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rejected Result": {
+      "main": [
+        [
+          {
+            "node": "Write Result Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Failed Result": {
+      "main": [
+        [
+          {
+            "node": "Write Result Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OCR Result": {
+      "main": [
+        [
+          {
+            "node": "Write Result Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Result Row": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Display Rows": {
+      "main": [
+        [
+          {
+            "node": "HTML Table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML Table": {
+      "main": [
+        [
+          {
+            "node": "Merge Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count Flags": {
+      "main": [
+        [
+          {
+            "node": "Display Rows",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Sum Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sum Batch": {
+      "main": [
+        [
+          {
+            "node": "Merge Summary",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Summary": {
+      "main": [
+        [
+          {
+            "node": "Build Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Page": {
+      "main": [
+        [
+          {
+            "node": "From Form?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "From Form?": {
+      "main": [
+        [
+          {
+            "node": "Show Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Chat Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [
+    {
+      "id": "885ea2ca-8654-450d-b1e6-cc1938d033fa",
+      "name": "① 接收上傳與拆檔",
+      "description": "確認有附檔 → 一個檔案拆成一筆 → 單批最多 20 張 → 產生 batch_id",
+      "nodeIds": [
+        "c1f84f6f-cd6e-497c-825f-a30613cbb73c",
+        "2b3daee6-4b3e-4d72-b16d-8c1249ad9c03",
+        "57a8776c-37b9-430d-ab30-346d458c03da",
+        "28fa3afc-5e7a-4d53-bba7-64f92e8623c5",
+        "1f69c8c2-db97-4f23-8789-20651e4b7249"
+      ]
+    },
+    {
+      "id": "a1408355-0206-4c7d-bac5-3b3f165546e4",
+      "name": "② Decision 關卡 A（Microsoft-Decision-1.1）",
+      "description": "檢查圖片 → 縮圖 → 問決策模型：是不是進貨單據？有沒有 5100 編號？→ 整理成 intake / 機率",
+      "nodeIds": [
+        "40ce2b40-cf81-4115-a4d2-36b6109737f0",
+        "dbc9a306-d1b4-4889-ba7f-03aa1b895dce",
+        "3a684cf2-783d-466f-a8ab-6743e5341185",
+        "ce6e0029-ed05-4142-ba4d-b0bed2ec2951",
+        "a2984678-6781-40b1-84de-13ca05836500",
+        "43a487d2-93cc-4d85-8b34-d3cf9fbc6fdd"
+      ]
+    },
+    {
+      "id": "f032f152-5b71-4f9d-b39e-a9305ec02451",
+      "name": "③ OCR 擷取",
+      "description": "原尺寸圖片交給 LLM 擷取欄位，逐筆標記刪除線；輸出格式不符時自動修正",
+      "nodeIds": [
+        "f2f5b3d1-5011-49b3-be10-d912dd228d2b",
+        "3f26e952-0a6f-4236-8d3e-ab785356e4b4",
+        "c035b0e3-48ab-432d-934c-efa715b066e4",
+        "feffe7b8-efe0-4098-a629-dd5e3242435e"
+      ]
+    },
+    {
+      "id": "52a0e601-ada4-4ed0-8d78-d10dd85047ea",
+      "name": "④ 規則檢查 R1～R3 與寫入品項",
+      "description": "品項寫入 OCR_DEMO_ITEMS；逐筆四捨五入加總後檢查 R1 編號格式、R2 金額、R3 必填 → 自動入庫或待覆核",
+      "nodeIds": [
+        "32388a8c-beb0-49fa-a483-715604e4a321",
+        "9528f91f-1f6b-4eb4-846c-01ec2ddac8ad",
+        "5d84bae7-5b06-4555-89a9-c12cf6a5797a",
+        "4249a042-4ff8-4680-a1f3-691869f3e0ff",
+        "5b8409ab-78c9-4a49-a822-501e99e670ef",
+        "0a18690a-0b26-447f-bc4b-c3a8bced036f",
+        "f19fa264-ad05-4170-936e-cb72296afa0d",
+        "c10dee74-7884-4d6e-9ac4-5df979e9a99b"
+      ]
+    },
+    {
+      "id": "c4583e56-68ea-4e00-b259-5311b8520443",
+      "name": "⑤ 彙總與回覆",
+      "description": "統計各結果張數、轉成 HTML 表格 → 表單顯示結果頁，Chat 回覆文字",
+      "nodeIds": [
+        "10727648-0180-48bc-be81-abcd4af6ef4e",
+        "e0c644da-f1de-477e-a3ca-0627a61e5148",
+        "c3ed9de1-8909-45a2-b9cb-dd327c4bf4c0",
+        "fdd67c76-4a34-4bef-bac4-7ea9be6c2c3a",
+        "a11e83c2-a696-40ea-b0ed-608d562fda84",
+        "d489dc72-6c5e-45ae-ae4c-87c5c3b33717",
+        "6afcc8df-23be-43f8-abd5-046d2b94c052",
+        "5ef880db-883a-43f5-96d5-c57fa274a912",
+        "8ceb63d0-ec36-4249-afd3-3723fb20cf66"
+      ]
+    }
+  ],
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
