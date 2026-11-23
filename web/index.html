@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>送貨單核對</title>
+<!-- 上傳頁面（靜態網頁，部署在 GitHub Pages）。後端是 n8n 工作流程「OCR Demo: 單據批次辨識」的 Webhook API。 -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* Layout: app shell. Upload panel on the left, batch result on the right. One composition bar summarizes the batch, then a table lists every document, the ones that need action first. */
+:root {
+  --bg: #F4F6F8;
+  --surface: #FFFFFF;
+  --surface-2: #F0F2F5;
+  --line: #E1E5EA;
+  --fg: #161B26;
+  --muted: #586172;
+  --accent: #155E75;
+  --accent-hover: #0F4A5C;
+  --accent-soft: #E2EFF2;
+  --on-accent: #FFFFFF;
+
+  --ok: #1B7A4A;      --ok-soft: #E3F2E9;
+  --review: #935600;  --review-soft: #FBEFD8;  --review-bar: #D9921C;
+  --reject: #B0361F;  --reject-soft: #FAE6E1;
+  --fail: #536070;    --fail-soft: #ECEEF1;    --fail-bar: #8C96A5;
+
+  --f-ui: "IBM Plex Sans", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --shadow: 0 1px 2px rgba(22, 27, 38, .06), 0 1px 1px rgba(22, 27, 38, .04);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F1217; --surface: #161A21; --surface-2: #1C212A; --line: #2A303B;
+    --fg: #E6E9EF; --muted: #9BA4B3;
+    --accent: #5DB8CC; --accent-hover: #80CADB; --accent-soft: #15303A; --on-accent: #08161B;
+    --ok: #55C48F; --ok-soft: #13301F;
+    --review: #E9B24E; --review-soft: #33270F; --review-bar: #E0A23A;
+    --reject: #F07D66; --reject-soft: #3A1D17;
+    --fail: #A6AFBD; --fail-soft: #242932; --fail-bar: #6E7887;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0F1217; --surface: #161A21; --surface-2: #1C212A; --line: #2A303B;
+  --fg: #E6E9EF; --muted: #9BA4B3;
+  --accent: #5DB8CC; --accent-hover: #80CADB; --accent-soft: #15303A; --on-accent: #08161B;
+  --ok: #55C48F; --ok-soft: #13301F;
+  --review: #E9B24E; --review-soft: #33270F; --review-bar: #E0A23A;
+  --reject: #F07D66; --reject-soft: #3A1D17;
+  --fail: #A6AFBD; --fail-soft: #242932; --fail-bar: #6E7887;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--f-ui); font-size: 14px; line-height: 1.55; min-height: 100%; display: flex; flex-direction: column; }
+.sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+
+/* top bar */
+.bar { background: var(--surface); border-bottom: 1px solid var(--line); flex: none; }
+.bar-in {
+  min-height: 52px; display: flex; align-items: center; gap: 12px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.mark { width: 26px; height: 26px; border-radius: 6px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; flex: none; }
+.bar-name { margin: 0; font-weight: 600; font-size: 15px; }
+.bar-env { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; }
+.bar-desc { margin: 0 0 0 8px; padding-left: 14px; border-left: 1px solid var(--line); color: var(--muted); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 760px) { .bar-desc { display: none; } }
+.bar-user { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); flex: none; }
+.bar-user .btn { min-height: 32px; padding: 0 12px; font-size: 13px; }
+
+/* 登入 */
+.login-page { align-items: center; justify-content: center; }
+.login { width: 360px; max-width: 100%; }
+.login .panel-body { gap: 14px; }
+.login-lead { margin: 0; color: var(--muted); font-size: 13px; }
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; }
+.field input {
+  height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 7px;
+  background: var(--surface); color: var(--fg); font: 400 14px var(--f-ui);
+}
+.field input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+
+.page {
+  flex: 1; width: 100%; padding-block: 14px 16px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column;
+}
+
+.work { flex: 1; display: grid; grid-template-columns: 288px minmax(0, 1fr); gap: 14px; align-items: stretch; }
+@media (max-width: 960px) { .work { grid-template-columns: minmax(0, 1fr); } }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); min-width: 0; display: flex; flex-direction: column; }
+.panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 11px 16px; border-bottom: 1px solid var(--line); }
+.panel-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.panel-body { flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+
+/* buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 16px;
+  border-radius: 7px; font: 500 14px/1 var(--f-ui); cursor: pointer; border: 1px solid transparent;
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+.btn-primary { background: var(--accent); color: var(--on-accent); }
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-secondary { background: var(--surface); color: var(--fg); border-color: var(--line); }
+.btn-secondary:hover { background: var(--surface-2); }
+.btn[disabled] { background: var(--surface-2); color: var(--muted); border-color: var(--line); cursor: not-allowed; }
+.btn-block { width: 100%; min-height: 44px; }
+.btn:focus-visible, .sr:focus-visible + .btn, .x:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* upload */
+.drop {
+  border: 1.5px dashed var(--line); border-radius: 8px; background: var(--surface-2);
+  flex: 1 1 auto; min-height: 190px; justify-content: center;
+  padding: 22px 14px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;
+  transition: border-color .15s, background-color .15s;
+}
+.drop.is-over { border-color: var(--accent); background: var(--accent-soft); }
+.drop svg { color: var(--accent); }
+.drop p { margin: 0; }
+.drop .hint { font-size: 12.5px; color: var(--muted); }
+.drop-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.only-touch { display: none; }
+@media (hover: none) { .only-touch { display: inline-flex; } }
+
+.files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; flex: 0 1 auto; max-height: 340px; overflow-y: auto; }
+.files:empty { display: none; }
+.files li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 8px 7px 10px; }
+.files li + li { border-top: 1px solid var(--line); }
+.files img { width: 34px; height: 34px; border-radius: 4px; object-fit: cover; background: var(--surface-2); }
+.files .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.files .size { display: block; font-size: 12px; color: var(--muted); }
+.x { width: 32px; height: 32px; border-radius: 6px; border: none; background: transparent; color: var(--muted); cursor: pointer; display: grid; place-items: center; }
+.x:hover { background: var(--surface-2); color: var(--fg); }
+
+.status { margin: 0; font-size: 13px; color: var(--muted); }
+.status.is-error { color: var(--reject); }
+.progress { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.progress span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .35s ease-out; }
+/* 等待下一張完成時，軌道上有一道淡色光掃過，表示還在處理 */
+.progress.is-working { background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 25%, transparent), transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: pscan 1.6s linear infinite; }
+@keyframes pscan { from { background-position: -100% 0; } to { background-position: 200% 0; } }
+
+/* results */
+.res-meta { font-size: 12.5px; color: var(--muted); }
+.badge-sample { font-size: 11.5px; font-weight: 500; color: var(--review); background: var(--review-soft); border-radius: 4px; padding: 1px 7px; }
+.seg { margin-left: auto; display: inline-flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+.seg button { border: none; background: transparent; color: var(--muted); font: 500 13px/1 var(--f-ui); min-height: 32px; padding: 0 12px; border-radius: 6px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--fg); box-shadow: var(--shadow); }
+.seg b { font-family: var(--f-mono); font-weight: 500; margin-left: 4px; }
+
+.summary { padding: 12px 16px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px 36px; border-bottom: 1px solid var(--line); }
+.comp-box { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+@media (max-width: 720px) { .summary { grid-template-columns: minmax(0, 1fr); } }
+.stats { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 0; }
+.stats div { display: flex; flex-direction: column; }
+.stats dt { font-size: 12px; color: var(--muted); }
+.stats dd { margin: 0; font-family: var(--f-mono); font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.stats dd small { font-size: 13px; color: var(--muted); margin-left: 2px; }
+.comp { display: flex; height: 10px; border-radius: 3px; overflow: hidden; background: var(--surface-2); gap: 2px; }
+.comp span { display: block; height: 100%; }
+.c-ok { background: var(--ok); } .c-review { background: var(--review-bar); } .c-reject { background: var(--reject); } .c-fail { background: var(--fail-bar); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+.legend li { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.legend b { color: var(--fg); font-family: var(--f-mono); font-weight: 500; }
+
+/* 結果區：左邊表格，右邊是選取單據的明細（寬螢幕並排，窄螢幕明細排在表格下方） */
+.split { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.list { min-width: 0; }
+@media (min-width: 1280px) {
+  .split.has-detail { grid-template-columns: minmax(0, 1fr) 400px; align-items: stretch; }
+  .split.has-detail .detail { border-top: none; border-left: 1px solid var(--line); }
+  .split.has-detail .c-del, .split.has-detail .why .act { display: none; }
+  .split.has-detail .why { min-width: 0; }
+}
+/* 檔名不折行，太長就截斷（滑鼠移上去看全名） */
+.res-table td.c-file { white-space: nowrap; max-width: 10rem; overflow: hidden; text-overflow: ellipsis; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 12px; font-weight: 500; color: var(--muted); padding: 8px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.res-table tbody tr { cursor: pointer; }
+.res-table tbody tr:hover td { background: var(--surface-2); }
+.res-table tbody tr[aria-selected="true"] td { background: var(--accent-soft); }
+.res-table tbody tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.res-table tbody tr.needs td:first-child { box-shadow: inset 3px 0 0 var(--row-mark, transparent); }
+
+/* 單據明細 */
+.detail { border-top: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.d-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.d-head h3 { margin: 0; font-size: 15px; font-weight: 600; word-break: break-all; }
+.d-img { display: block; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); overflow: hidden; }
+.d-img img { display: block; width: 100%; max-height: 320px; object-fit: contain; }
+.d-cap { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+.d-noimg { margin: 0; padding: 14px; border: 1px dashed var(--line); border-radius: 8px; background: var(--surface-2); color: var(--muted); font-size: 12.5px; text-align: center; }
+.d-alert { padding: 10px 12px; border-radius: 8px; border-left: 3px solid var(--review-bar); background: var(--review-soft); font-size: 13px; }
+.d-alert.is-reject { border-color: var(--reject); background: var(--reject-soft); }
+.d-alert.is-fail { border-color: var(--fail-bar); background: var(--fail-soft); }
+.d-alert b { display: block; font-weight: 600; margin-bottom: 2px; word-break: break-all; }
+.d-sec { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.d-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 0; }
+.d-fields dt { font-size: 12px; color: var(--muted); }
+.d-fields dd { margin: 0; font-family: var(--f-mono); font-size: 14px; font-variant-numeric: tabular-nums; }
+.d-items { font-size: 13px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.d-items table th, .d-items table td { padding: 6px 10px; }
+.d-items tbody tr:last-child td { border-bottom: none; }
+.d-items tr.del td { color: var(--muted); }
+.d-items tr.del .strike { text-decoration: line-through; }
+.tag-del { margin-left: 6px; padding: 0 5px; border-radius: 4px; font-size: 11px; color: var(--reject); background: var(--reject-soft); white-space: nowrap; }
+.d-check { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; margin: 0; font-size: 13px; }
+.d-check dt { color: var(--muted); }
+.d-check dd { margin: 0; text-align: right; font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.d-check .sum { border-top: 1px solid var(--line); padding-top: 4px; }
+.d-verdict { margin: 8px 0 0; font-size: 13px; font-weight: 500; }
+.d-verdict.is-ok { color: var(--ok); }
+.d-verdict.is-bad { color: var(--reject); }
+td.num { text-align: right; white-space: nowrap; }
+th.num { text-align: right; }
+.file { font-weight: 500; word-break: break-all; }
+.why { display: flex; flex-direction: column; gap: 2px; min-width: 14rem; }
+.why .code { font-size: 13px; }
+.why .act { font-size: 12.5px; color: var(--muted); }
+.dim { color: var(--muted); }
+
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.p-ok { color: var(--ok); background: var(--ok-soft); }
+.p-review { color: var(--review); background: var(--review-soft); }
+.p-reject { color: var(--reject); background: var(--reject-soft); }
+.p-fail { color: var(--fail); background: var(--fail-soft); }
+tr.r-review { --row-mark: var(--review-bar); } tr.r-reject { --row-mark: var(--reject); } tr.r-fail { --row-mark: var(--fail-bar); }
+
+.empty { padding: 28px 18px; text-align: center; color: var(--muted); margin: 0; }
+.note { margin: 0; padding: 12px 18px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); }
+
+/* narrow: rows become stacked records */
+@media (max-width: 720px) {
+  .res-table thead { display: none; }
+  .res-table, .res-table tbody, .res-table tr, .res-table td { display: block; }
+  .res-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .res-table tbody tr.needs { box-shadow: inset 3px 0 0 var(--row-mark, transparent); }
+  .res-table tbody tr.needs td:first-child { box-shadow: none; }
+  .res-table td { padding: 0; border: none; }
+  .res-table tbody tr:hover td, .res-table tbody tr[aria-selected="true"] td { background: transparent; }
+  .res-table tbody tr[aria-selected="true"] { background: var(--accent-soft); }
+  td.c-status { grid-column: 2; grid-row: 1; }
+  td.c-file { grid-column: 1; grid-row: 1; }
+  td.c-po, td.c-total, td.c-del { grid-column: 1 / -1; text-align: left; font-size: 13px; }
+  td.c-po::before { content: "採購單號　"; color: var(--muted); font-family: var(--f-ui); }
+  td.c-total::before { content: "總價　"; color: var(--muted); font-family: var(--f-ui); }
+  td.c-del::before { content: "刪除品項　"; color: var(--muted); font-family: var(--f-ui); }
+  td.c-why { grid-column: 1 / -1; margin-top: 4px; }
+  .why { min-width: 0; }
+  .seg { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .progress span, .btn, .drop { transition: none; } .progress.is-working { animation: none; } }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="bar-in">
+    <span class="mark" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"></path><path d="M9 12l2.2 2.2L15.5 10"></path></svg></span>
+    <h1 class="bar-name">送貨單核對</h1>
+    <span class="bar-env">Demo</span>
+    <p class="bar-desc">一次上傳多張送貨單照片，讀出採購單號、品項與金額，並列出需要處理的單據。</p>
+    <div class="bar-user" id="barUser" hidden>
+      <span id="whoami"></span>
+      <button class="btn btn-secondary" id="logout" type="button">登出</button>
+    </div>
+  </div>
+</header>
+
+<main class="page login-page" id="loginPage" hidden>
+  <form class="panel login" id="loginForm" novalidate>
+    <div class="panel-head"><h2>登入</h2></div>
+    <div class="panel-body">
+      <p class="login-lead">輸入管理者提供的帳號和密碼。</p>
+      <label class="field">帳號<input id="lgUser" name="username" autocomplete="username" required></label>
+      <label class="field">密碼<input id="lgPass" name="password" type="password" autocomplete="current-password" required></label>
+      <p class="status is-error" id="lgMsg" aria-live="polite"></p>
+      <button class="btn btn-primary btn-block" id="lgGo" type="submit">登入</button>
+    </div>
+  </form>
+</main>
+
+<main class="page" id="appPage">
+  <div class="work">
+    <section class="panel" aria-labelledby="up-title">
+      <div class="panel-head"><h2 id="up-title">新批次</h2></div>
+      <div class="panel-body">
+        <div class="drop" id="drop">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"></path><path d="M7 9l5-5 5 5"></path><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"></path></svg>
+          <p>拖曳照片到這裡</p>
+          <div class="drop-actions">
+            <input class="sr" id="pick" type="file" accept="image/jpeg,image/png" multiple>
+            <label class="btn btn-secondary" for="pick">選擇檔案</label>
+            <input class="sr" id="snap" type="file" accept="image/*" capture="environment">
+            <label class="btn btn-secondary only-touch" for="snap">拍照</label>
+          </div>
+          <p class="hint">JPG、PNG，一次最多 20 張</p>
+        </div>
+        <ul class="files" id="files" aria-label="已選擇的檔案"></ul>
+        <p class="status" id="status" aria-live="polite">尚未選擇檔案</p>
+        <div class="progress" id="progress" role="progressbar" aria-label="辨識進度" aria-valuemin="0" hidden><span id="pbar"></span></div>
+        <button class="btn btn-primary btn-block" id="go" type="button" disabled>開始辨識</button>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="res-title" id="results">
+      <div class="panel-head">
+        <h2 id="res-title">辨識結果</h2>
+        <span class="badge-sample" id="sampleTag">範例</span>
+        <span class="res-meta mono" id="resMeta"></span>
+        <div class="seg" role="group" aria-label="篩選">
+          <button type="button" data-f="all" aria-pressed="true">全部<b id="nAll"></b></button>
+          <button type="button" data-f="attn" aria-pressed="false">需處理<b id="nAttn"></b></button>
+          <button type="button" data-f="ok" aria-pressed="false">已入庫<b id="nOk"></b></button>
+        </div>
+      </div>
+      <div class="summary" id="summary">
+        <dl class="stats">
+          <div><dt>自動入庫率</dt><dd id="sRate"></dd></div>
+        </dl>
+        <div class="comp-box">
+          <div class="comp" id="comp" role="img"></div>
+          <ul class="legend" id="legend"></ul>
+        </div>
+      </div>
+      <div class="split" id="split">
+        <div class="list">
+          <div class="table-wrap" id="tableWrap">
+            <table class="res-table">
+              <thead>
+                <tr><th>狀態</th><th>檔名</th><th>採購單號</th><th class="num">總價</th><th class="num c-del">刪除品項</th><th>原因與處理方式</th></tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <p class="empty" id="empty" hidden>這個分類沒有單據。</p>
+        </div>
+        <aside class="detail" id="detail" aria-label="單據明細" hidden></aside>
+      </div>
+      <p class="note" id="note">目前顯示範例資料，檔名和單號都是虛構的。上傳你的檔案後會換成實際結果。</p>
+    </section>
+  </div>
+</main>
+
+<script>
+(function () {
+  // 後端：n8n 工作流程「OCR Demo: 單據批次辨識」。GET 檢查帳密，POST 上傳照片（兩者都用 Basic Auth）。
+  var API = 'https://test-attempt-1.tail7a036d.ts.net/webhook/ocr-demo';
+  // 網址加上 ?demo 時不連 n8n，顯示範例資料（調整畫面用）
+  var ENDPOINT = /[?&]demo(=|&|$)/.test(location.search) ? '' : API;
+  var MAX_FILES = 20;
+
+  // 登入：帳密只存在這個分頁（sessionStorage），關掉分頁就要重新登入
+  var AUTH_KEY = 'ocr-demo-auth', USER_KEY = 'ocr-demo-user';
+  var AUTH = '';
+  try { AUTH = sessionStorage.getItem(AUTH_KEY) || ''; } catch (e) {}
+  function saveAuth(auth, user) {
+    AUTH = auth;
+    try {
+      if (auth) { sessionStorage.setItem(AUTH_KEY, auth); sessionStorage.setItem(USER_KEY, user); }
+      else { sessionStorage.removeItem(AUTH_KEY); sessionStorage.removeItem(USER_KEY); }
+    } catch (e) {}
+  }
+  function savedUser() { try { return sessionStorage.getItem(USER_KEY) || ''; } catch (e) { return ''; } }
+
+  var SAMPLE = {
+    batch_id: 'B20261122-1620', seconds: 52,
+    files: [
+      { file_name: '送貨單-01.jpg', route: '自動入庫', reason: '', PO_NO: '5100012001', total_price: 15750, deleted_items: 1,
+        delivery_date: '2026/11/20', tax: 750, line_sum: 16400, line_sum_active: 15000, intake: '進貨單據', intake_p: 98.2, po_p: 96.5,
+        items: [
+          { '項目': '鮮奶 936ml', '單價': 85, '數量': 120, '單位': '瓶', '已刪除': false },
+          { '項目': '優格 400g', '單價': 60, '數量': 80, '單位': '盒', '已刪除': false },
+          { '項目': '起司片', '單價': 140, '數量': 10, '單位': '包', '已刪除': true }
+        ] },
+      { file_name: '送貨單-02.jpg', route: '待覆核', reason: 'R3 必填欄位缺漏', PO_NO: '5100012345', total_price: 0, deleted_items: 0,
+        delivery_date: '', tax: 0, line_sum: 3780, line_sum_active: 3780, intake: '進貨單據', intake_p: 95, po_p: 92.3,
+        items: [{ '項目': '衛生紙 12 串', '單價': 189, '數量': 20, '單位': '串', '已刪除': false }] },
+      { file_name: '送貨單-03.png', route: '自動入庫', reason: '', PO_NO: '5100012002', total_price: 2810, deleted_items: 0 },
+      { file_name: '送貨單-04.jpg', route: '自動入庫', reason: '', PO_NO: '5100012003', total_price: 4080, deleted_items: 0 },
+      { file_name: '送貨單-05.jpg', route: '待覆核', reason: 'R2 金額加總不符', PO_NO: '5100012004', total_price: 9350, deleted_items: 2,
+        delivery_date: '2026/11/19', tax: 444, line_sum: 11520, line_sum_active: 8880, intake: '進貨單據', intake_p: 91.4, po_p: 88,
+        items: [
+          { '項目': '礦泉水 600ml', '單價': 12, '數量': 240, '單位': '瓶', '已刪除': false },
+          { '項目': '運動飲料', '單價': 25, '數量': 120, '單位': '瓶', '已刪除': false },
+          { '項目': '無糖綠茶', '單價': 20, '數量': 48, '單位': '瓶', '已刪除': true },
+          { '項目': '罐裝咖啡', '單價': 35, '數量': 48, '單位': '罐', '已刪除': true },
+          { '項目': '柳橙汁 1L', '單價': 30, '數量': 100, '單位': '瓶', '已刪除': false }
+        ] },
+      { file_name: '送貨單-06.jpg', route: '自動入庫', reason: '', PO_NO: '5100012005', total_price: 1260, deleted_items: 0 },
+      { file_name: '送貨單-07.jpg', route: '待覆核', reason: 'R1 採購單編號格式不符', PO_NO: '510001200', total_price: 6720, deleted_items: 0 },
+      { file_name: '送貨單-08.png', route: '自動入庫', reason: '', PO_NO: '5100012007', total_price: 22400, deleted_items: 1 },
+      { file_name: '商品照片.jpg', route: '退回', reason: '非進貨單據', PO_NO: '', total_price: 0, deleted_items: 0, intake: '非進貨單據', intake_p: 97.1, po_p: 3.2 },
+      { file_name: '掃描檔.jpg', route: '失敗', reason: '圖片無法讀取，檔案可能損毀：Unsupported image type', PO_NO: '', total_price: 0, deleted_items: 0 }
+    ]
+  };
+
+  var HINTS = [
+    ['R1', '確認單據上 5100 開頭的 10 碼採購單號清楚可見。'],
+    ['R2', '品項加總與總價不符，檢查是否有劃掉或手改的金額。'],
+    ['R3', '採購單號或總價格未讀到，請拍下完整單據後重新上傳。'],
+    ['單據類型不確定', '確認這張是送貨單。'],
+    ['Decision 呼叫失敗', '單據檢查服務未回應，請人工確認一次。'],
+    ['OCR 擷取失敗', '讀不出內容，請重新拍攝清楚的照片。'],
+    ['非進貨單據', '這張不是送貨單，請換成正確的單據。'],
+    ['影像不清', '照片模糊或被裁切，請重新拍攝。'],
+    ['圖片無法讀取', '檔案無法開啟，請重新拍攝或匯出。']
+  ];
+  var META = {
+    '自動入庫': { pill: 'p-ok', row: '', order: 4 },
+    '待覆核': { pill: 'p-review', row: 'r-review', order: 1 },
+    '退回': { pill: 'p-reject', row: 'r-reject', order: 2 },
+    '失敗': { pill: 'p-fail', row: 'r-fail', order: 3 }
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  // selected：目前明細面板顯示哪一張（檔案在批次中的順序 _i）
+  var picked = [], current = null, filter = 'all', selected = null;
+  var WIDE = window.matchMedia('(min-width: 1280px)');
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function money(n) { return Number(n) > 0 ? Number(n).toLocaleString('zh-TW') : ''; }
+  function num(n) { return (Number(n) || 0).toLocaleString('zh-TW'); }
+  function kb(b) { return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+  function hintFor(reason) {
+    var out = [];
+    HINTS.forEach(function (h) { if (reason.indexOf(h[0]) !== -1) out.push(h[1]); });
+    return out.join(' ');
+  }
+
+  function rowHtml(f) {
+    var m = META[f.route] || META['失敗'];
+    var ok = f.route === '自動入庫';
+    var reason = String(f.reason || '').replace(/：.*$/, '');
+    var why = ok ? '<span class="dim">—</span>'
+      : '<div class="why"><span class="code">' + esc(reason || '需要確認') + '</span><span class="act">' + esc(hintFor(String(f.reason || '')) || '請檢查這張單據。') + '</span></div>';
+    return '<tr class="' + (ok ? '' : 'needs ') + m.row + '" data-i="' + f._i + '" tabindex="0" aria-selected="' + (f._i === selected) + '">' +
+      '<td class="c-status"><span class="pill ' + m.pill + '">' + esc(f.route) + '</span></td>' +
+      '<td class="c-file" title="' + esc(f.file_name) + '"><span class="file">' + esc(f.file_name) + '</span></td>' +
+      '<td class="c-po mono">' + (f.PO_NO ? esc(f.PO_NO) : '<span class="dim">—</span>') + '</td>' +
+      '<td class="c-total num mono">' + (money(f.total_price) || '<span class="dim">—</span>') + '</td>' +
+      '<td class="c-del num mono">' + (Number(f.deleted_items) || 0) + '</td>' +
+      '<td class="c-why">' + why + '</td></tr>';
+  }
+
+  // 明細面板：原圖（只有這個分頁上傳的才有）、問題說明、欄位、品項、金額核對、系統初判
+  function detailHtml(f) {
+    var m = META[f.route] || META['失敗'];
+    var ok = f.route === '自動入庫';
+    var h = '<div class="d-head"><h3>' + esc(f.file_name) + '</h3><span class="pill ' + m.pill + '">' + esc(f.route) + '</span></div>';
+
+    h += f._img
+      ? '<div><a class="d-img" href="' + f._img + '" target="_blank" rel="noopener"><img src="' + f._img + '" alt="' + esc(f.file_name) + ' 原圖"></a><p class="d-cap">點圖片可開新分頁看原圖</p></div>'
+      : '<p class="d-noimg">' + (current && current._sample ? '範例資料沒有原圖。' : '原圖只在上傳的這個分頁顯示，重新整理後就看不到了。') + '</p>';
+
+    if (!ok) {
+      var cls = f.route === '退回' ? ' is-reject' : f.route === '失敗' ? ' is-fail' : '';
+      h += '<div class="d-alert' + cls + '"><b>' + esc(f.reason || '需要確認') + '</b>' + esc(hintFor(String(f.reason || '')) || '請檢查這張單據。') + '</div>';
+    }
+
+    var items = Array.isArray(f.items) ? f.items : [];
+    if (f.route === '自動入庫' || f.route === '待覆核') {
+      h += '<dl class="d-fields">' +
+        '<div><dt>採購單號</dt><dd>' + (f.PO_NO ? esc(f.PO_NO) : '—') + '</dd></div>' +
+        '<div><dt>送貨日期</dt><dd>' + (f.delivery_date ? esc(f.delivery_date) : '—') + '</dd></div>' +
+        '<div><dt>總價格</dt><dd>' + (money(f.total_price) || '—') + '</dd></div>' +
+        '<div><dt>稅金</dt><dd>' + (f.tax == null ? '—' : num(f.tax)) + '</dd></div></dl>';
+
+      if (items.length) {
+        var delN = items.filter(function (it) { return it['已刪除'] === true; }).length;
+        h += '<div><p class="d-sec">品項明細（' + items.length + ' 筆' + (delN ? '，刪除 ' + delN + ' 筆' : '') + '）</p><div class="d-items table-wrap"><table>' +
+          '<thead><tr><th>品項</th><th class="num">單價</th><th class="num">數量</th><th>單位</th><th class="num">小計</th></tr></thead><tbody>' +
+          items.map(function (it) {
+            var del = it['已刪除'] === true;
+            var price = Number(it['單價']) || 0, qty = Number(it['數量']) || 0;
+            return '<tr class="' + (del ? 'del' : '') + '"><td><span class="strike">' + esc(it['項目'] || '—') + '</span>' + (del ? '<span class="tag-del">已刪除</span>' : '') + '</td>' +
+              '<td class="num mono strike">' + num(price) + '</td><td class="num mono strike">' + num(qty) + '</td>' +
+              '<td class="strike">' + esc(it['單位'] || '') + '</td><td class="num mono strike">' + num(Math.round(price * qty)) + '</td></tr>';
+          }).join('') + '</tbody></table></div></div>';
+      }
+
+      if (f.line_sum_active != null && items.length) {
+        var tax = Number(f.tax) || 0, total = Number(f.total_price) || 0;
+        var active = Number(f.line_sum_active) || 0, all = Number(f.line_sum) || 0, calc = active + tax;
+        var verdict = total <= 0 ? ['is-bad', '單據總價沒有讀到，無法核對，請對照原圖。']
+          : Math.abs(calc - total) <= 1 ? ['is-ok', '金額相符']
+          : Math.abs(all + tax - total) <= 1 ? ['is-ok', '含已刪除品項時相符（單據總價沒有扣掉刪除的品項）']
+          : ['is-bad', '不相符，差 ' + num(Math.abs(calc - total)) + ' 元，請對照原圖。'];
+        h += '<div><p class="d-sec">金額核對</p><dl class="d-check">' +
+          '<dt>品項小計' + (all !== active ? '（不含已刪除）' : '') + '</dt><dd>' + num(active) + '</dd>' +
+          '<dt>＋ 稅金</dt><dd>' + num(tax) + '</dd>' +
+          '<dt class="sum">＝ 計算金額</dt><dd class="sum">' + num(calc) + '</dd>' +
+          '<dt>單據總價</dt><dd>' + (total > 0 ? num(total) : '—') + '</dd></dl>' +
+          '<p class="d-verdict ' + verdict[0] + '">' + verdict[1] + '</p></div>';
+      }
+    }
+
+    if (f.intake) {
+      h += '<div><p class="d-sec">系統初判</p><dl class="d-check">' +
+        '<dt>單據類型</dt><dd>' + esc(f.intake) + (f.intake_p != null ? '　' + f.intake_p + '%' : '') + '</dd>' +
+        '<dt>有 5100 採購單號的機率</dt><dd>' + (f.po_p != null ? f.po_p + '%' : '—') + '</dd></dl></div>';
+    }
+    return h;
+  }
+
+  function select(i, scroll) {
+    if (!current) return;
+    var f = (current.files || []).filter(function (x) { return x._i === i; })[0];
+    if (!f) return;
+    selected = i;
+    document.querySelectorAll('#rows tr').forEach(function (tr) { tr.setAttribute('aria-selected', String(Number(tr.dataset.i) === i)); });
+    $('detail').innerHTML = detailHtml(f);
+    $('detail').hidden = false;
+    $('split').classList.add('has-detail');
+    if (scroll && !WIDE.matches) $('detail').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  $('rows').addEventListener('click', function (e) {
+    var tr = e.target.closest('tr[data-i]'); if (tr) select(Number(tr.dataset.i), true);
+  });
+  $('rows').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var tr = e.target.closest('tr[data-i]'); if (!tr) return;
+    e.preventDefault(); select(Number(tr.dataset.i), true);
+  });
+
+  function renderEmpty() {
+    current = null; selected = null;
+    $('detail').hidden = true; $('split').classList.remove('has-detail');
+    ['sampleTag', 'note', 'summary', 'tableWrap'].forEach(function (id) { $(id).hidden = true; });
+    $('resMeta').textContent = '';
+    $('nAll').textContent = ''; $('nAttn').textContent = ''; $('nOk').textContent = '';
+    $('empty').textContent = '還沒有結果。從左側上傳送貨單照片，辨識完成後會列在這裡。';
+    $('empty').hidden = false;
+  }
+
+  function render(data, isSample) {
+    current = data;
+    (data.files || []).forEach(function (f, i) { if (f._i == null) f._i = i; });
+    $('summary').hidden = false; $('tableWrap').hidden = false;
+    $('empty').textContent = '這個分類沒有單據。';
+    var files = (data.files || []).slice().sort(function (a, b) {
+      return (META[a.route] || META['失敗']).order - (META[b.route] || META['失敗']).order;
+    });
+    var n = files.length;
+    var cnt = function (r) { return files.filter(function (f) { return f.route === r; }).length; };
+    var c = { ok: cnt('自動入庫'), review: cnt('待覆核'), reject: cnt('退回') };
+    c.fail = n - c.ok - c.review - c.reject;
+
+    $('sampleTag').hidden = !isSample; $('note').hidden = !isSample;
+    $('resMeta').textContent = data._partial
+      ? (data._partial === 'failed' ? '未完成，已完成 ' : '辨識中，已完成 ') + n + ' 張'
+      : '批次 ' + (data.batch_id || '—') + (data.seconds ? ' · ' + data.seconds + ' 秒' : '');
+    $('nAll').textContent = n; $('nAttn').textContent = n - c.ok; $('nOk').textContent = c.ok;
+    $('sRate').innerHTML = n ? Math.round(c.ok / n * 100) + '<small>%</small>' : '—';
+
+    var parts = [['入庫', c.ok, 'c-ok'], ['待覆核', c.review, 'c-review'], ['退回', c.reject, 'c-reject'], ['失敗', c.fail, 'c-fail']];
+    $('comp').innerHTML = parts.filter(function (p) { return p[1]; }).map(function (p) {
+      return '<span class="' + p[2] + '" style="flex:' + p[1] + '"></span>';
+    }).join('');
+    $('comp').setAttribute('aria-label', parts.map(function (p) { return p[0] + ' ' + p[1] + ' 張'; }).join('，'));
+    $('legend').innerHTML = parts.map(function (p) { return '<li><i class="' + p[2] + '"></i>' + p[0] + ' <b>' + p[1] + '</b></li>'; }).join('');
+
+    var shown = files.filter(function (f) {
+      return filter === 'all' || (filter === 'ok' ? f.route === '自動入庫' : f.route !== '自動入庫');
+    });
+    current._sample = isSample;
+    // 預設選第一張（需處理的排在最前面）；已選的單據還在就維持
+    if (!files.some(function (f) { return f._i === selected; })) selected = files.length ? files[0]._i : null;
+    $('rows').innerHTML = shown.map(rowHtml).join('');
+    $('empty').hidden = shown.length > 0;
+    if (selected != null) select(selected, false);
+    else { $('detail').hidden = true; $('split').classList.remove('has-detail'); }
+  }
+
+  document.querySelector('.seg').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || !current) return;
+    filter = b.dataset.f;
+    document.querySelectorAll('.seg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    render(current, current._sample);
+  });
+
+  // picking files
+  function addFiles(list) {
+    var skipped = 0;
+    Array.prototype.forEach.call(list, function (file) {
+      if (!/^image\/(jpeg|png)$/.test(file.type) || picked.length >= MAX_FILES) { skipped++; return; }
+      picked.push({ file: file, url: URL.createObjectURL(file) });
+    });
+    drawFiles();
+    if (skipped) setStatus(skipped + ' 個檔案未加入：只接受 JPG、PNG，最多 20 張。', true);
+  }
+  function drawFiles() {
+    $('files').innerHTML = picked.map(function (p, i) {
+      return '<li><img src="' + p.url + '" alt=""><span class="name">' + esc(p.file.name) + '<span class="size">' + kb(p.file.size) + '</span></span>' +
+        '<button class="x" type="button" data-i="' + i + '" aria-label="移除 ' + esc(p.file.name) + '">' +
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></li>';
+    }).join('');
+    $('go').disabled = !picked.length;
+    $('go').textContent = picked.length ? '開始辨識 ' + picked.length + ' 張' : '開始辨識';
+    setStatus(picked.length ? '已選 ' + picked.length + ' 張' : '尚未選擇檔案');
+  }
+  function setStatus(t, err) { $('status').textContent = t; $('status').classList.toggle('is-error', !!err); }
+
+  $('pick').addEventListener('change', function (e) { addFiles(e.target.files); e.target.value = ''; });
+  $('snap').addEventListener('change', function (e) { addFiles(e.target.files); e.target.value = ''; });
+  $('files').addEventListener('click', function (e) {
+    var b = e.target.closest('.x'); if (!b) return;
+    var p = picked.splice(Number(b.dataset.i), 1)[0]; URL.revokeObjectURL(p.url); drawFiles();
+  });
+  var drop = $('drop');
+  ['dragenter', 'dragover'].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add('is-over'); }); });
+  ['dragleave', 'drop'].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.remove('is-over'); }); });
+  drop.addEventListener('drop', function (e) { if (e.dataTransfer) addFiles(e.dataTransfer.files); });
+
+  // sending：n8n 以串流回應，每辨識完一張回傳一段 { type: 'progress', done, total, file_name, route }，
+  // 最後一段是 { type: 'result', batch_id, seconds, files }。每段外面包著 n8n 的 { type: 'item', content: '<JSON 字串>' }。
+  var doneCount = 0;
+  function showProgress(done, total, last) {
+    doneCount = done;
+    var bar = $('progress');
+    bar.hidden = false;
+    bar.classList.toggle('is-working', done < total);
+    bar.setAttribute('aria-valuemax', String(total)); bar.setAttribute('aria-valuenow', String(done));
+    $('pbar').style.width = (total ? done / total * 100 : 0).toFixed(1) + '%';
+    setStatus(done < total
+      ? '已完成 ' + done + ' / ' + total + ' 張' + (last ? '（' + last.file_name + '：' + last.route + '）' : '') + '，請勿關閉頁面'
+      : '已完成 ' + total + ' / ' + total + ' 張，整理結果中');
+  }
+  function hideProgress() {
+    $('progress').classList.remove('is-working');
+    setTimeout(function () { $('progress').hidden = true; $('pbar').style.width = '0'; }, 400);
+  }
+
+  function upload(onProgress) {
+    var fd = new FormData();
+    picked.forEach(function (p) { fd.append('files', p.file, p.file.name); });
+    return fetch(ENDPOINT, { method: 'POST', body: fd, headers: AUTH ? { Authorization: AUTH } : {} }).then(function (r) {
+      if (r.status === 401) { var e = new Error('登入已失效'); e.auth = true; throw e; }
+      if (!r.ok || !r.body) throw new Error('伺服器回應 ' + r.status);
+      var reader = r.body.getReader(), dec = new TextDecoder(), buf = '', result = null;
+      function handle(line) {
+        if (!line.trim()) return;
+        var m = JSON.parse(line);
+        if (m.type === 'error') throw new Error('工作流程執行失敗');
+        if (m.type !== 'item') return;
+        var c = JSON.parse(m.content);
+        if (c.type === 'progress') onProgress(c);
+        else if (c.type === 'result') result = c;
+      }
+      function pump() {
+        return reader.read().then(function (x) {
+          if (x.done) {
+            handle(buf);
+            if (!result) throw new Error('連線中斷，沒有收到完整結果');
+            return result;
+          }
+          buf += dec.decode(x.value, { stream: true });
+          var lines = buf.split(/\r?\n/); buf = lines.pop();
+          lines.forEach(handle);
+          return pump();
+        });
+      }
+      return pump();
+    });
+  }
+  // 本機直接打開檔案時沒有後端：用你選的照片配上範例資料，模擬逐張完成
+  function preview(n, onProgress) {
+    return new Promise(function (resolve) {
+      var i = 0;
+      (function tick() {
+        if (i === n) return resolve({ preview: true });
+        i++;
+        var file = Object.assign({}, SAMPLE.files[(i - 1) % SAMPLE.files.length], { file_name: picked[i - 1].file.name });
+        onProgress({ done: i, total: n, file_name: file.file_name, route: file.route, file: file });
+        setTimeout(tick, 400);
+      })();
+    });
+  }
+
+  // 原圖只在這個分頁裡（n8n 沒有存圖）。結果用到的圖片網址保留到下一批結果出來才釋放。
+  var shownImgs = [];
+  function withImage(f, i, imgs) {
+    var img = imgs[i] && imgs[i].name === f.file_name ? imgs[i] : imgs.filter(function (x) { return x.name === f.file_name; })[0];
+    return Object.assign({}, f, { _i: i, _img: img ? img.url : '' });
+  }
+
+  $('go').addEventListener('click', function () {
+    if (!picked.length) return;
+    var n = picked.length, go = $('go');
+    var imgs = picked.map(function (p) { return { name: p.file.name, url: p.url }; });
+    var details = [];
+    go.disabled = true; go.textContent = '辨識中…';
+    showProgress(0, n);
+    // 每張辨識完就先列進表格（含明細），整批結束再換成正式結果
+    var onProgress = function (p) {
+      showProgress(p.done, p.total, p);
+      if (!p.file) return;
+      details[p.done - 1] = withImage(p.file, p.done - 1, imgs);
+      render({ files: details.filter(Boolean), _partial: true }, !ENDPOINT);
+    };
+
+    var job = ENDPOINT ? upload(onProgress) : preview(n, onProgress);
+
+    job.then(function (data) {
+      hideProgress();
+      if (data.preview) {
+        render({ batch_id: SAMPLE.batch_id, seconds: SAMPLE.seconds, files: details }, true);
+        setStatus('本機預覽沒有連到 n8n，右側為範例結果。', true);
+      } else {
+        var files = (data.files || []).map(function (f, i) {
+          var d = details[i] && details[i].file_name === f.file_name ? details[i] : {};
+          return withImage(Object.assign({}, d, f), i, imgs);
+        });
+        var keep = imgs.map(function (x) { return x.url; });
+        shownImgs.forEach(function (u) { if (keep.indexOf(u) === -1) URL.revokeObjectURL(u); });
+        shownImgs = keep;
+        render({ batch_id: data.batch_id, seconds: data.seconds, files: files }, false);
+        picked = []; drawFiles();
+        setStatus('辨識完成。點表格中的單據可查看明細。');
+      }
+      go.disabled = !picked.length;
+      go.textContent = picked.length ? '開始辨識 ' + picked.length + ' 張' : '開始辨識';
+      if (window.matchMedia('(max-width: 960px)').matches) $('results').scrollIntoView({ block: 'start' });
+    }).catch(function (err) {
+      var finished = doneCount;
+      hideProgress();
+      if (details.length) render({ files: details.filter(Boolean), _partial: 'failed' }, false);
+      go.disabled = false; go.textContent = '開始辨識 ' + picked.length + ' 張';
+      if (err.auth) {
+        saveAuth('');
+        showLogin('登入已失效，請重新登入。登入後選好的檔案還在，再按一次「開始辨識」即可。');
+        return;
+      }
+      var why = err instanceof TypeError ? '連不到辨識服務' : err.message;
+      setStatus('上傳失敗（' + why + '）。檔案仍保留，確認網路後再按一次「開始辨識」。' +
+        (finished ? '已完成的 ' + finished + ' 張已寫入資料表，重送會再辨識一次。' : ''), true);
+    });
+  });
+
+  // ── 登入 ──
+  function showLogin(msg) {
+    $('appPage').hidden = true; $('barUser').hidden = true; $('loginPage').hidden = false;
+    $('lgMsg').textContent = msg || '';
+    $('lgPass').value = '';
+    ($('lgUser').value ? $('lgPass') : $('lgUser')).focus();
+  }
+  function showApp() {
+    $('loginPage').hidden = true; $('appPage').hidden = false;
+    $('barUser').hidden = !ENDPOINT;
+    $('whoami').textContent = savedUser();
+  }
+  $('loginForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var user = $('lgUser').value.trim(), pass = $('lgPass').value;
+    if (!user || !pass) { $('lgMsg').textContent = '請輸入帳號和密碼。'; return; }
+    var auth = 'Basic ' + btoa(unescape(encodeURIComponent(user + ':' + pass)));
+    var btn = $('lgGo');
+    btn.disabled = true; btn.textContent = '登入中…'; $('lgMsg').textContent = '';
+    fetch(API, { headers: { Authorization: auth } }).then(function (r) {
+      if (r.ok) { saveAuth(auth, user); showApp(); return; }
+      $('lgMsg').textContent = r.status === 401 ? '帳號或密碼不正確。' : '登入失敗（伺服器回應 ' + r.status + '）。';
+      $('lgPass').value = ''; $('lgPass').focus();
+    }).catch(function () {
+      $('lgMsg').textContent = '連不到辨識服務，請稍後再試。';
+    }).then(function () { btn.disabled = false; btn.textContent = '登入'; });
+  });
+  $('logout').addEventListener('click', function () { saveAuth(''); showLogin(''); });
+
+  if (ENDPOINT) renderEmpty(); else render(SAMPLE, true);
+  if (ENDPOINT && !AUTH) showLogin(''); else showApp();
+})();
+</script>
+</body>
+</html>
