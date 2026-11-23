@@ -1,48 +1,80 @@
-# n8n AI OCR Demo
+# 送貨單 AI 辨識（n8n AI OCR Demo）
 
-採購單 AI OCR 示範系統。以 n8n 工作流「openrouter OCR 測試」（`rM1YZzuK7SQE3tjr`）為基礎往外擴充。
+用 n8n 與 AI 辨識進貨送貨單：一次上傳多張照片，自動讀出採購單號、品項與金額，並判斷每張單據可以自動入庫，還是需要人工覆核。
 
-## 環境
+AI OCR for supplier delivery slips, built with n8n. Batch-upload photos, extract the PO number, line items and totals, and route each slip to auto-intake or manual review.
 
-- n8n：OCI VM（2 OCPU / 12 GB）上的 Docker，資料庫為 SQLite，透過 Tailscale 連線
-- 儲存：n8n Data Table
-- OCR 模型：OpenRouter（Gemini）
-- 規劃中：Microsoft-Decision-1.1（決策模型），見 [docs/decision-model-design.md](docs/decision-model-design.md)
+**展示網站**：https://brenttbear2.github.io/n8n-ai-ocr/ （需要帳號，僅供展示）
 
-## 目錄
+## 功能
+
+- **批次上傳**：一次最多 20 張 JPG / PNG
+- **單據把關**：先判斷照片是不是進貨單據、有沒有採購單號，不是就直接退回，不浪費 OCR
+- **OCR 擷取**：採購單號、送貨日期、品項（名稱、單價、數量、單位）、稅金、總價格
+- **手寫刪除線**：辨識被手寫劃掉的品項，金額核對時排除
+- **規則檢查**：依下方規則把單據分成「自動入庫」「待覆核」「退回」「失敗」
+- **即時結果**：每辨識完一張就顯示在頁面上；點選單據可看原圖、品項明細與金額核對
+
+## 運作方式
+
+```
+瀏覽器（GitHub Pages 上的靜態網頁）
+   │  上傳照片（Basic Auth）
+   ▼
+n8n 工作流程
+   ├─ 決策模型：是不是進貨單據？有沒有採購單號？ ── 否 → 退回
+   ├─ OCR：擷取欄位與品項（含刪除線標記）
+   ├─ 規則檢查 R1～R3 ── 不通過 → 待覆核
+   ├─ 寫入資料表
+   └─ 每張完成就串流回傳結果給網頁
+```
+
+前端和後端分開：網頁只負責上傳與顯示，所有 AI 呼叫、規則判斷與資料儲存都在 n8n 裡，金鑰不會出現在網頁上。
+
+## 判斷規則
+
+| 結果 | 條件 |
+|---|---|
+| 自動入庫 | 通過下列所有規則 |
+| 待覆核 | R1 採購單號格式不符（應為 5100 開頭的 10 位數字）<br>R2 金額不符：各品項「單價 × 數量」四捨五入後加總，加上稅金，與總價格相差超過 1 元（排除或包含刪除品項任一種相符即可）<br>R3 必填欄位缺漏：沒有品項、採購單號或總價格<br>OCR 擷取失敗 |
+| 退回 | 不是進貨單據，或影像不清 |
+| 失敗 | 圖片無法讀取（檔案損毀或格式不符） |
+
+## 技術
+
+- **n8n**：Webhook（串流回應）、Loop Over Items、AI Agent + Structured Output Parser、Data Table；單一工作流程，不使用子流程與 Code 節點
+- **AI 模型**（透過 OpenRouter）：Microsoft Decision 1.1 負責單據把關，Gemini 負責 OCR
+- **前端**：單一 HTML 檔、原生 JavaScript，部署在 GitHub Pages
+
+## 專案結構
 
 | 路徑 | 說明 |
 |---|---|
-| `workflows/original/` | 從 n8n 匯出的**原始備份，永不修改** |
-| `workflows/*.dev.json` | 開發中的工作流（所有修改都在這裡） |
-| `web/index.html` | 上傳頁面（單一 HTML，原生 JavaScript），部署在 GitHub Pages |
-| `.github/workflows/pages.yml` | push 到 main 時把 `web/` 部署到 GitHub Pages |
+| `web/index.html` | 上傳頁面 |
+| `workflows/ocr-demo.dev.json` | n8n 工作流程（可直接匯入 n8n） |
+| `workflows/original/` | 最初的單張 OCR 工作流程 |
+| `workflows/` 其他檔案 | 開發過程中的版本與實驗 |
 | `scripts/build-workflow.mjs` | 產生 `workflows/ocr-demo.dev.json` |
-| `scripts/deploy-workflow.mjs` | 把 `workflows/ocr-demo.dev.json` 更新到 n8n 並發佈 |
-| `docs/` | 設計文件（**不進版控**） |
-| `CHANGELOG.md` | 版本紀錄 |
+| `scripts/deploy-workflow.mjs` | 透過 n8n API 更新工作流程 |
+| `.github/workflows/pages.yml` | 把 `web/` 部署到 GitHub Pages |
 
-## 上傳頁面
+## API
 
-前端和後端分開：頁面是 GitHub Pages 上的靜態網頁，n8n 工作流程只提供 API。
+工作流程提供兩支 API，都使用 Basic Auth：
 
-- 頁面：GitHub Pages（`web/index.html`）。第一次使用前，到 repo 的 Settings → Pages，把 Source 設為「GitHub Actions」
-- API 網址寫在 `web/index.html` 的 `API` 常數
-- 登入檢查：`GET /webhook/ocr-demo`，帳密正確回 `{ "ok": true }`，錯誤回 401
-- 上傳：`POST /webhook/ocr-demo`（multipart，每張照片一個檔案），以串流回應（每行一段 JSON，內容在 `content`）：每辨識完一張回傳 `{ type: "progress", done, total, file_name, route, file }`（`file` 含品項、送貨日期、稅金、品項加總、系統初判，給明細面板用），最後一段是 `{ type: "result", batch_id, seconds, files[] }`
-- 兩支 API 都有 Basic Auth（n8n 憑證「OCR Demo 上傳頁 Basic Auth」），頁面登入後自己帶 `Authorization` 標頭；換帳密直接改 n8n 憑證，不必重新部署
-- 帳密只存在瀏覽器分頁（sessionStorage），關掉分頁就要重新登入
-- 網址加 `?demo`（例如直接打開本機的 `web/index.html?demo`）會顯示範例資料，不連 n8n，方便調整畫面
+- `GET /webhook/ocr-demo`：檢查帳密，正確回 `{ "ok": true }`
+- `POST /webhook/ocr-demo`：上傳照片（multipart，每張照片一個檔案）。以串流回應，每行一段 JSON：每辨識完一張回傳一段 `{ type: "progress", done, total, file }`，最後一段是 `{ type: "result", batch_id, files[] }`
 
-修改流程：
+## 自行架設
 
-- 只改頁面：改 `web/index.html`，審閱後 commit、push，GitHub Actions 會自動部署
-- 改工作流程：改 `scripts/build-workflow.mjs` → `node scripts/build-workflow.mjs` → `node scripts/deploy-workflow.mjs`（API 金鑰讀自環境變數或 `~/.claude.json`，不進 repo）→ 審閱 diff 後 commit
+1. 把 `workflows/ocr-demo.dev.json` 匯入 n8n，設定 OpenRouter 與 Basic Auth 憑證，並把資料表節點改成你自己的 Data Table
+2. 把 `web/index.html` 裡的 `API` 改成你的 n8n Webhook 網址
+3. 把 `web/` 放到任何靜態網站服務（例如 GitHub Pages）
 
-## 版本控制規則
+網址加上 `?demo` 會顯示範例資料，不需要連到 n8n。
 
-1. **線上能跑的工作流不直接修改。** 所有變更先改 `workflows/*.dev.json`，確認後再部署成 n8n 上的**新**工作流。
-2. **commit 前必須先經過審閱。** Claude 只準備變更並列出 diff 與 commit 訊息，經同意後才送出。
-3. 每一個有意義的修改都要 commit，訊息格式：`類型: 說明`（`feat` 新功能、`fix` 修正、`docs` 文件、`refactor` 重構、`chore` 雜項）。
-4. 每次部署到 n8n 前打 tag（`vX.Y.Z`），並在 `CHANGELOG.md` 記錄部署後的 n8n workflow ID。
-5. 從 n8n 上回匯出的版本，也要 commit，避免 UI 上的修改沒有紀錄。
+## 限制
+
+- 這是示範專案，不適合直接用在正式環境
+- 原圖不會保存，只在上傳的瀏覽器分頁裡顯示
+- 辨識結果依模型而定，「待覆核」的單據仍需要人工確認
