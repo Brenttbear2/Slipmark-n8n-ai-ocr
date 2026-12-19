@@ -1504,6 +1504,260 @@
       }
     },
     {
+      "id": "4c804c36-021d-4e99-8984-b3b88b58bc27",
+      "name": "Webhook Delete",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        1312
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ocr-demo/delete",
+        "authentication": "basicAuth",
+        "responseMode": "lastNode",
+        "responseData": "noData",
+        "options": {}
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "DQSaOMYmD13n1Mdl",
+          "name": "OCR Demo 上傳頁 Basic Auth"
+        }
+      },
+      "webhookId": "799e7c75-5327-42d2-ab53-dd5884ad5333",
+      "notes": "歷史紀錄的「刪除」：POST /webhook/ocr-demo/delete，JSON { ids: [結果 id, ...] }，一次最多 200 筆。成功回 200（沒有內容）"
+    },
+    {
+      "id": "26c172a8-8456-449c-a505-c7b8475c05c3",
+      "name": "Valid Delete?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        224,
+        1312
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "1cf017fe-891b-43b7-a1ab-9557620ca77c",
+              "leftValue": "={{ Array.isArray($json.body?.ids) && $json.body.ids.length > 0 && $json.body.ids.length <= 200 && $json.body.ids.every(i => Number.isInteger(i) && i > 0) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "ids 必須是 1～200 個正整數"
+    },
+    {
+      "id": "c9bfb720-6f73-4df9-821e-75ad1e517125",
+      "name": "Bad Delete",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        448,
+        1440
+      ],
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "參數錯誤：ids 必須是 1～200 個正整數"
+      }
+    },
+    {
+      "id": "100ff54d-d4ca-4aa6-8e64-66b6d0ef144f",
+      "name": "Split Delete Ids",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        448,
+        1248
+      ],
+      "parameters": {
+        "fieldToSplitOut": "body.ids",
+        "include": "noOtherFields",
+        "options": {
+          "destinationFieldName": "id"
+        }
+      }
+    },
+    {
+      "id": "e6c47c7d-b2e8-4d1e-87e2-dd22b058e172",
+      "name": "Get Delete Targets",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        1248
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "u0vMZI8Uw4bpjnyZ",
+          "mode": "id"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "notes": "先讀出要刪的結果列，取得 batch_id、file_name，才能刪對應的品項"
+    },
+    {
+      "id": "911ffdd7-029f-45ff-a37a-816c20486e47",
+      "name": "Found Targets",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        1248
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "75454238-104a-48c7-8527-40def12b5726",
+              "leftValue": "={{ Number($json.id) > 0 && String($json.batch_id ?? '') !== '' && String($json.file_name ?? '') !== '' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "防呆：缺 id、batch_id 或 file_name 的不刪，避免條件變成空白而刪到別的資料"
+    },
+    {
+      "id": "00ddab56-c325-4d43-af93-5916966eb8f3",
+      "name": "Delete Item Rows",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        1120
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "value": "CfonWvfPsTnutI6Z",
+          "mode": "id"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "batch_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.batch_id }}"
+            },
+            {
+              "keyName": "file_name",
+              "condition": "eq",
+              "keyValue": "={{ $json.file_name }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "品項表沒有結果 id，用「同批次 + 同檔名」對應（兩個條件都要符合）"
+    },
+    {
+      "id": "183a2c79-5eb1-4036-8a40-501d8807cbd6",
+      "name": "Delete Review Row",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        1248
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "value": "aHXVzQcl5QMQ3U7w",
+          "mode": "id"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "result_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6c7c5b7f-bdef-49ab-a247-216698f29130",
+      "name": "Delete Result Row",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        1376
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "deleteRows",
+        "dataTableId": {
+          "__rl": true,
+          "value": "u0vMZI8Uw4bpjnyZ",
+          "mode": "id"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
       "id": "9fc915ed-bc41-48e4-bbe0-98c211b6f14c",
       "name": "說明：Decision 關卡 A 的問題",
       "type": "n8n-nodes-base.stickyNote",
@@ -1548,7 +1802,7 @@
         "color": 5,
         "width": 460,
         "height": 420,
-        "content": "## 🌐 上傳頁面（API）\n頁面是獨立的靜態網頁：repo 的 `web/index.html`，部署在 GitHub Pages。這個工作流程只提供 API：\n- 登入檢查：`GET /webhook/ocr-demo`\n- 上傳：`POST /webhook/ocr-demo`（串流：每張一段進度，最後一段是整批結果）\n- 歷史紀錄：`GET /webhook/ocr-demo/history`\n- 人工處理（修正、標記已處理）：`POST /webhook/ocr-demo/review`\n\n全部都用 Basic Auth（n8n 憑證「OCR Demo 上傳頁 Basic Auth」）。"
+        "content": "## 🌐 上傳頁面（API）\n頁面是獨立的靜態網頁：repo 的 `web/index.html`，部署在 GitHub Pages。這個工作流程只提供 API：\n- 登入檢查：`GET /webhook/ocr-demo`\n- 上傳：`POST /webhook/ocr-demo`（串流：每張一段進度，最後一段是整批結果）\n- 歷史紀錄：`GET /webhook/ocr-demo/history`\n- 人工處理（修正、標記已處理）：`POST /webhook/ocr-demo/review`\n- 刪除單據：`POST /webhook/ocr-demo/delete`\n\n全部都用 Basic Auth（n8n 憑證「OCR Demo 上傳頁 Basic Auth」）。"
       }
     }
   ],
@@ -1985,6 +2239,78 @@
         [
           {
             "node": "Respond Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Delete": {
+      "main": [
+        [
+          {
+            "node": "Valid Delete?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid Delete?": {
+      "main": [
+        [
+          {
+            "node": "Split Delete Ids",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Bad Delete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Delete Ids": {
+      "main": [
+        [
+          {
+            "node": "Get Delete Targets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Delete Targets": {
+      "main": [
+        [
+          {
+            "node": "Found Targets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Found Targets": {
+      "main": [
+        [
+          {
+            "node": "Delete Item Rows",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Delete Review Row",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Delete Result Row",
             "type": "main",
             "index": 0
           }

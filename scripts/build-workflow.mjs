@@ -75,8 +75,8 @@ const resultFields = (o) => [
 ];
 
 // 所有 Webhook 都用 Basic Auth 保護（帳密存在 n8n 憑證裡，不進 repo；換密碼直接改 n8n 憑證，不必重新部署）
-// 刪除單據的 API 還沒部署：先不產生這組節點，下一階段改成 true 再部署（網頁的勾選刪除也同時打開）
-const WITH_DELETE = false;
+// 刪除單據的 API：設成 false 就不產生這組節點（網頁的勾選刪除也要一起關掉）
+const WITH_DELETE = true;
 const DELETE_NODES = ['Webhook Delete', 'Valid Delete?', 'Bad Delete', 'Split Delete Ids', 'Get Delete Targets', 'Found Targets', 'Delete Item Rows', 'Delete Review Row', 'Delete Result Row'];
 
 const BASIC_AUTH = { credentials: { httpBasicAuth: { id: 'DQSaOMYmD13n1Mdl', name: 'OCR Demo 上傳頁 Basic Auth' } } };

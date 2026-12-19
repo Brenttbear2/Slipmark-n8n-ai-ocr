@@ -305,9 +305,7 @@ td.c-chk { cursor: default; }
 .compact th.c-total { width: 110px; }
 .compact th.c-del { width: 96px; }
 #viewHistory .compact th.c-po { width: 190px; }
-#results .compact .c-status, #viewHistory .compact .c-chk, .no-delete .compact .h-time { padding-left: 16px; }
-/* 刪除單據的 API 還沒部署：先藏起勾選框與刪除按鈕，部署後拿掉 section 上的 no-delete */
-.no-delete .c-chk, .no-delete .h-bulk { display: none !important; }
+#results .compact .c-status, #viewHistory .compact .c-chk { padding-left: 16px; }
 .h-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
 .h-tools .seg { margin-left: 0; }
 .h-field { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
@@ -456,7 +454,7 @@ td.c-chk { cursor: default; }
     </section>
   </div>
 
-  <section class="panel history no-delete" id="viewHistory" role="tabpanel" aria-labelledby="tabHistory" hidden>
+  <section class="panel history" id="viewHistory" role="tabpanel" aria-labelledby="tabHistory" hidden>
     <div class="split" id="hSplit">
     <div class="res-main">
     <div class="panel-head">
@@ -477,6 +475,15 @@ td.c-chk { cursor: default; }
         <button type="button" data-f="done" aria-pressed="false">已處理<b id="hnDone"></b></button>
         <button type="button" data-f="ok" aria-pressed="false">已存檔<b id="hnOk"></b></button>
       </div>
+      <label class="h-field">狀態
+        <select id="hRoute">
+          <option value="all">全部</option>
+          <option value="自動入庫">已存檔</option>
+          <option value="待覆核">待覆核</option>
+          <option value="退回">退回</option>
+          <option value="失敗">失敗</option>
+        </select>
+      </label>
       <label class="h-field">期間
         <select id="hRange">
           <option value="all">全部</option>
@@ -992,10 +999,11 @@ td.c-chk { cursor: default; }
   }
 
   function hBase() {
-    var range = $('hRange').value, q = $('hQuery').value.trim().toLowerCase(), from = 0;
+    var range = $('hRange').value, route = $('hRoute').value, q = $('hQuery').value.trim().toLowerCase(), from = 0;
     if (range !== 'all') { var d = new Date(); d.setHours(0, 0, 0, 0); from = d.getTime() - (Number(range) - 1) * 864e5; }
     return H.results.filter(function (r) {
       if (from && new Date(r.createdAt).getTime() < from) return false;
+      if (route !== 'all' && r.route !== route) return false;
       if (!q) return true;
       return [r.PO_NO, poFixed(r), r.file_name, r.batch_id].some(function (s) { return String(s || '').toLowerCase().indexOf(q) !== -1; });
     });
@@ -1243,6 +1251,7 @@ td.c-chk { cursor: default; }
     renderHistory();
   });
   $('hRange').addEventListener('change', renderHistory);
+  $('hRoute').addEventListener('change', renderHistory);
   $('hQuery').addEventListener('input', renderHistory);
   $('hReload').addEventListener('click', loadHistory);
 
