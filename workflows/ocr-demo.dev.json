@@ -3,7 +3,7 @@
   "nodes": [
     {
       "id": "c875f96d-e38f-4615-bb5e-af721a85b657",
-      "name": "Webhook Login",
+      "name": "登入檢查｜Webhook Login",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
       "position": [
@@ -28,7 +28,7 @@
     },
     {
       "id": "e008f054-91cb-4a35-b4af-a005d1b86e98",
-      "name": "Respond Login",
+      "name": "回應登入成功｜Respond Login",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
@@ -44,7 +44,7 @@
     },
     {
       "id": "e2d19729-f937-4e83-a2c7-9b2ad202b25f",
-      "name": "Webhook Upload",
+      "name": "接收上傳｜Webhook Upload",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
       "position": [
@@ -69,7 +69,7 @@
     },
     {
       "id": "fd62ffcf-0d43-440e-8849-aaf0915a1fad",
-      "name": "Split Files",
+      "name": "拆成單張｜Split Files",
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
       "position": [
@@ -83,11 +83,11 @@
           "includeBinary": true
         }
       },
-      "notes": "One item per uploaded file (splits the binary properties)."
+      "notes": "每個上傳的檔案拆成一筆（依 binary 屬性拆開）"
     },
     {
       "id": "0c8aa56b-2c43-4b4b-b989-c50089bfb7f8",
-      "name": "Limit 20 Files",
+      "name": "最多 20 張｜Limit 20 Files",
       "type": "n8n-nodes-base.limit",
       "typeVersion": 1,
       "position": [
@@ -96,11 +96,12 @@
       ],
       "parameters": {
         "maxItems": 20
-      }
+      },
+      "notes": "單批最多處理 20 張，超過的不處理"
     },
     {
       "id": "ebc1e0f9-9278-420f-a899-ead82bd2e8f2",
-      "name": "Batch Info",
+      "name": "批次資訊｜Batch Info",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
@@ -136,11 +137,12 @@
           "stripBinary": false,
           "ignoreConversionErrors": true
         }
-      }
+      },
+      "notes": "產生批次編號 batch_id（B 日期 - 執行編號），並取出檔名"
     },
     {
       "id": "f60427cb-9084-4a47-a690-a959bcb90d43",
-      "name": "Loop Over Files",
+      "name": "逐張處理｜Loop Over Files",
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
@@ -150,11 +152,11 @@
       "parameters": {
         "options": {}
       },
-      "notes": "One file per iteration; each file writes its result row before the next starts."
+      "notes": "一次處理一張；每張寫完結果列才換下一張"
     },
     {
       "id": "2af72cd4-83bc-4b0f-972b-0deaa2d6538d",
-      "name": "Check Image",
+      "name": "檢查圖片｜Check Image",
       "type": "n8n-nodes-base.editImage",
       "typeVersion": 2,
       "position": [
@@ -166,12 +168,12 @@
         "dataPropertyName": "={{ Object.keys($binary)[0] }}"
       },
       "onError": "continueRegularOutput",
-      "notes": "Reads image size. A corrupt file continues with an error field → Skip Result marks it 失敗."
+      "notes": "讀取圖片尺寸。檔案損毀時帶著錯誤欄位繼續往下，由「略過 OCR 的結果」標成失敗"
     },
     {
       "id": "ecf46e1a-47af-44d2-b3c7-79d7daf1360d",
-      "name": "Normalize For Decision",
-      "notes": "Decision-1.1 accepts PNG/JPEG 280-1568 px per side. Copy to binary \"small\"; the OCR agent keeps the original.",
+      "name": "縮圖給決策模型｜Normalize For Decision",
+      "notes": "Decision-1.1 只接受每邊 280～1568 px 的 PNG/JPEG。縮圖另存到 binary「small」，OCR 仍用原圖",
       "type": "n8n-nodes-base.editImage",
       "typeVersion": 2,
       "position": [
@@ -194,7 +196,7 @@
     },
     {
       "id": "b5413697-2b68-4ace-8981-28ee321473ce",
-      "name": "Decision Image Base64",
+      "name": "縮圖轉 Base64｜Decision Image Base64",
       "type": "n8n-nodes-base.extractFromFile",
       "typeVersion": 1.2,
       "position": [
@@ -209,12 +211,13 @@
           "keepSource": "json"
         }
       },
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "notes": "把縮圖轉成 Base64 文字，放進 Decision API 的請求"
     },
     {
       "id": "01b4a6ab-1686-4959-8b4b-da100bf9d681",
-      "name": "Gate A Decision",
-      "notes": "Why HTTP: n8n has no native node for the OpenRouter Decisions API. Gate A: intake (supplier slip?) + has_po_no. Failures fall through to OCR and the document is routed to review.",
+      "name": "呼叫決策模型｜Gate A Decision",
+      "notes": "為什麼用 HTTP：n8n 沒有 OpenRouter Decisions API 的原生節點。問兩題：intake（是不是進貨單據）、has_po_no（有沒有 5100 採購單號）。呼叫失敗時照跑 OCR，並轉待覆核",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "retryOnFail": true,
@@ -251,8 +254,8 @@
     },
     {
       "id": "90541496-f1c5-4c62-8aad-f10eb49c2cd1",
-      "name": "Merge Gate A",
-      "notes": "Input 1 = original item (keeps the full-resolution binary for OCR); input 2 = gate A response.",
+      "name": "合併決策結果｜Merge Gate A",
+      "notes": "輸入 1 = 原本的項目（保留原尺寸圖片給 OCR）；輸入 2 = 決策模型的回應",
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
@@ -267,7 +270,7 @@
     },
     {
       "id": "63e4fa63-f422-47f5-9e81-351e92abfe2f",
-      "name": "Read Gate A",
+      "name": "整理決策結果｜Read Gate A",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
@@ -283,13 +286,13 @@
               "id": "aaab9f77-4c62-4235-9b83-297e71a4109d",
               "name": "batch_id",
               "type": "string",
-              "value": "={{ $('Loop Over Files').item.json.batch_id }}"
+              "value": "={{ $('逐張處理｜Loop Over Files').item.json.batch_id }}"
             },
             {
               "id": "02df4dbe-da38-451a-b03e-2a50e56d1c11",
               "name": "file_name",
               "type": "string",
-              "value": "={{ $('Loop Over Files').item.json.file_name }}"
+              "value": "={{ $('逐張處理｜Loop Over Files').item.json.file_name }}"
             },
             {
               "id": "70fef49f-e773-4227-bc6c-a368d9de598b",
@@ -333,11 +336,12 @@
           "stripBinary": false,
           "ignoreConversionErrors": true
         }
-      }
+      },
+      "notes": "把決策模型的回答整理成 intake、intake_p（信心度）、po_p（有採購單號的機率）"
     },
     {
       "id": "977eabdf-febd-4531-b5ad-f92161736d3d",
-      "name": "Needs OCR?",
+      "name": "要跑 OCR 嗎？｜Needs OCR?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
@@ -372,7 +376,7 @@
     },
     {
       "id": "0a43f495-1ef0-4a0f-b58c-d683d3887440",
-      "name": "Skip Result",
+      "name": "略過 OCR 的結果｜Skip Result",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
@@ -452,8 +456,8 @@
     },
     {
       "id": "d4ea582b-66a8-4819-a731-4aaa6b614f35",
-      "name": "OCR Agent",
-      "notes": "OCR on the ORIGINAL full-resolution image (from the trigger item). Marks per-item 已刪除 (strikethrough). Prompt validated in spike round 4 (3/3 correct).",
+      "name": "OCR 擷取｜OCR Agent",
+      "notes": "用原尺寸圖片擷取欄位，並逐筆標記被手寫劃掉的品項（已刪除）",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 2.2,
       "retryOnFail": true,
@@ -475,7 +479,7 @@
     },
     {
       "id": "be9b88b8-9e41-4e3c-afd7-cc9ce3cb3403",
-      "name": "OCR Model",
+      "name": "OCR 模型｜OCR Model",
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
       "typeVersion": 1,
       "position": [
@@ -493,11 +497,12 @@
           "id": "aa5tnqyliRGqJqCu",
           "name": "OpenRouter account"
         }
-      }
+      },
+      "notes": "gemini-helium，思考強度 minimal"
     },
     {
       "id": "ac880578-63ac-441c-a674-4495589b500f",
-      "name": "OCR Output Parser",
+      "name": "OCR 輸出格式｜OCR Output Parser",
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.3,
       "position": [
@@ -507,11 +512,12 @@
       "parameters": {
         "jsonSchemaExample": "{\n\"品項名稱\": [\n{\"項目\": \"可樂\", \"單價\": 120, \"數量\": 1, \"單位\": \"罐\", \"已刪除\": false},\n{\"項目\": \"蔬菜\", \"單價\": 90, \"數量\": 1, \"單位\": \"包\", \"已刪除\": true}\n],\n\"採購單編號\": \"5100012345\",\n\"送貨日期\": \"2025/07/14\",\n\"稅金\": 10,\n\"總價格\": 220,\n\"備註\": \"已刪除\"\n}",
         "autoFix": true
-      }
+      },
+      "notes": "規定 OCR 輸出的 JSON 格式；格式不符時交給「格式修正模型」自動修正"
     },
     {
       "id": "8a58f89a-8ca0-4d89-945a-46235f5c0623",
-      "name": "OCR Fix Model",
+      "name": "格式修正模型｜OCR Fix Model",
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
       "typeVersion": 1,
       "position": [
@@ -527,11 +533,12 @@
           "id": "aa5tnqyliRGqJqCu",
           "name": "OpenRouter account"
         }
-      }
+      },
+      "notes": "OCR 輸出格式不符時，用這個模型修正成規定的 JSON"
     },
     {
       "id": "496eaba9-c201-43f8-92df-e7ece63bf77f",
-      "name": "Split OCR Items",
+      "name": "拆成單筆品項｜Split OCR Items",
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
       "position": [
@@ -545,11 +552,11 @@
       },
       "alwaysOutputData": true,
       "onError": "continueRegularOutput",
-      "notes": "Always outputs at least one item so the loop continues even with 0 items / OCR failure."
+      "notes": "就算 0 個品項或 OCR 失敗，也至少輸出一筆，迴圈才能繼續"
     },
     {
       "id": "02309b4d-061e-4c90-8c2d-61740b440b05",
-      "name": "Line Amounts",
+      "name": "計算每筆金額｜Line Amounts",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
@@ -600,11 +607,12 @@
         "options": {
           "ignoreConversionErrors": true
         }
-      }
+      },
+      "notes": "每筆品項 round(單價×數量)，並記下是否被劃掉"
     },
     {
       "id": "08ace67a-9fe5-4be7-89d6-658b1a4d8966",
-      "name": "Real Items Only",
+      "name": "只留真的品項｜Real Items Only",
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
       "position": [
@@ -634,11 +642,12 @@
           ]
         },
         "options": {}
-      }
+      },
+      "notes": "去掉 OCR 沒有品項時補上的空白列，只把真的品項寫進品項表"
     },
     {
       "id": "1b94e7ef-3f8f-4f73-830d-ceb878e8f300",
-      "name": "Write Item Rows",
+      "name": "寫入品項｜Write Item Rows",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
@@ -656,12 +665,12 @@
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "PO_NO": "={{ Number(String(($('OCR Agent').first().json.output ?? {})['採購單編號'] ?? '').normalize('NFKC').replace(/\\D/g, '')) || null }}",
-            "Total_price": "={{ Number(($('OCR Agent').first().json.output ?? {})['總價格']) || 0 }}",
+            "PO_NO": "={{ Number(String(($('OCR 擷取｜OCR Agent').first().json.output ?? {})['採購單編號'] ?? '').normalize('NFKC').replace(/\\D/g, '')) || null }}",
+            "Total_price": "={{ Number(($('OCR 擷取｜OCR Agent').first().json.output ?? {})['總價格']) || 0 }}",
             "Items": "={{ $json.item_name }}",
             "Deleted": "={{ $json.deleted }}",
-            "batch_id": "={{ $('Read Gate A').first().json.batch_id }}",
-            "file_name": "={{ $('Read Gate A').first().json.file_name }}"
+            "batch_id": "={{ $('整理決策結果｜Read Gate A').first().json.batch_id }}",
+            "file_name": "={{ $('整理決策結果｜Read Gate A').first().json.file_name }}"
           },
           "matchingColumns": [],
           "schema": [
@@ -736,11 +745,12 @@
           "convertFieldsToString": false
         },
         "options": {}
-      }
+      },
+      "notes": "寫入 OCR_DEMO_ITEMS，每個品項一列"
     },
     {
       "id": "dc6de696-ee07-4f47-8376-5e1ee6a2c23b",
-      "name": "Sum Lines",
+      "name": "加總金額｜Sum Lines",
       "type": "n8n-nodes-base.summarize",
       "typeVersion": 1.1,
       "position": [
@@ -769,11 +779,12 @@
           ]
         },
         "options": {}
-      }
+      },
+      "notes": "加總全部品項、未刪除品項的金額，以及品項數、刪除數"
     },
     {
       "id": "b4e6f2f7-70c4-4648-98b4-b61c07499c90",
-      "name": "Check Rules",
+      "name": "規則檢查｜Check Rules",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
@@ -787,43 +798,43 @@
               "id": "a6afdd93-53e4-4b98-9229-97d0cb12e0e3",
               "name": "batch_id",
               "type": "string",
-              "value": "={{ $('Read Gate A').first().json.batch_id }}"
+              "value": "={{ $('整理決策結果｜Read Gate A').first().json.batch_id }}"
             },
             {
               "id": "887b110b-dbfd-45b8-9c0c-3d80219a38f4",
               "name": "file_name",
               "type": "string",
-              "value": "={{ $('Read Gate A').first().json.file_name }}"
+              "value": "={{ $('整理決策結果｜Read Gate A').first().json.file_name }}"
             },
             {
               "id": "9867931b-046b-4256-911f-461997541918",
               "name": "intake",
               "type": "string",
-              "value": "={{ $('Read Gate A').first().json.intake }}"
+              "value": "={{ $('整理決策結果｜Read Gate A').first().json.intake }}"
             },
             {
               "id": "0ea1699b-f2a3-461c-b2df-af37d44ae522",
               "name": "intake_p",
               "type": "number",
-              "value": "={{ $('Read Gate A').first().json.intake_p }}"
+              "value": "={{ $('整理決策結果｜Read Gate A').first().json.intake_p }}"
             },
             {
               "id": "aaa6968c-3675-40b6-8b01-ec686b48fcc3",
               "name": "po_p",
               "type": "number",
-              "value": "={{ $('Read Gate A').first().json.po_p }}"
+              "value": "={{ $('整理決策結果｜Read Gate A').first().json.po_p }}"
             },
             {
               "id": "7e260f41-c091-4b40-8b0d-5582e16bfc41",
               "name": "PO_NO",
               "type": "string",
-              "value": "={{ String(($('OCR Agent').first().json.output ?? {})['採購單編號'] ?? '').normalize('NFKC').replace(/\\D/g, '') }}"
+              "value": "={{ String(($('OCR 擷取｜OCR Agent').first().json.output ?? {})['採購單編號'] ?? '').normalize('NFKC').replace(/\\D/g, '') }}"
             },
             {
               "id": "228bd4f2-985e-4cf6-8a51-ae67b058dc0d",
               "name": "total_price",
               "type": "number",
-              "value": "={{ (Number(($('OCR Agent').first().json.output ?? {})['總價格']) || 0) }}"
+              "value": "={{ (Number(($('OCR 擷取｜OCR Agent').first().json.output ?? {})['總價格']) || 0) }}"
             },
             {
               "id": "79343b01-82ba-4007-b1bc-b62d971c008b",
@@ -835,43 +846,43 @@
               "id": "9a546ed4-5a43-42dd-92e0-0390c21addda",
               "name": "gate_note",
               "type": "string",
-              "value": "={{ !$('Read Gate A').first().json.gate_ok ? 'Decision 呼叫失敗' : ($('Read Gate A').first().json.intake_p < 70 ? '單據類型不確定' : '') }}"
+              "value": "={{ !$('整理決策結果｜Read Gate A').first().json.gate_ok ? 'Decision 呼叫失敗' : ($('整理決策結果｜Read Gate A').first().json.intake_p < 70 ? '單據類型不確定' : '') }}"
             },
             {
               "id": "fe6c2671-1a22-4446-a89c-9131be1b521b",
               "name": "ocr_ok",
               "type": "boolean",
-              "value": "={{ Array.isArray(($('OCR Agent').first().json.output ?? {})['品項名稱']) }}"
+              "value": "={{ Array.isArray(($('OCR 擷取｜OCR Agent').first().json.output ?? {})['品項名稱']) }}"
             },
             {
               "id": "4b27ab66-70f8-4e9e-a803-e12ea40560aa",
               "name": "r1_fail",
               "type": "boolean",
-              "value": "={{ Array.isArray(($('OCR Agent').first().json.output ?? {})['品項名稱']) && !/^5100\\d{6}$/.test(String(($('OCR Agent').first().json.output ?? {})['採購單編號'] ?? '').normalize('NFKC').replace(/\\D/g, '')) }}"
+              "value": "={{ Array.isArray(($('OCR 擷取｜OCR Agent').first().json.output ?? {})['品項名稱']) && !/^5100\\d{6}$/.test(String(($('OCR 擷取｜OCR Agent').first().json.output ?? {})['採購單編號'] ?? '').normalize('NFKC').replace(/\\D/g, '')) }}"
             },
             {
               "id": "f86bde33-49e3-46c5-9b07-839104b3768b",
               "name": "r2_fail",
               "type": "boolean",
-              "value": "={{ Array.isArray(($('OCR Agent').first().json.output ?? {})['品項名稱']) && Math.abs($json.sum_line + (Number(($('OCR Agent').first().json.output ?? {})['稅金']) || 0) - (Number(($('OCR Agent').first().json.output ?? {})['總價格']) || 0)) > 1 && Math.abs($json.sum_line_active + (Number(($('OCR Agent').first().json.output ?? {})['稅金']) || 0) - (Number(($('OCR Agent').first().json.output ?? {})['總價格']) || 0)) > 1 }}"
+              "value": "={{ Array.isArray(($('OCR 擷取｜OCR Agent').first().json.output ?? {})['品項名稱']) && Math.abs($json.sum_line + (Number(($('OCR 擷取｜OCR Agent').first().json.output ?? {})['稅金']) || 0) - (Number(($('OCR 擷取｜OCR Agent').first().json.output ?? {})['總價格']) || 0)) > 1 && Math.abs($json.sum_line_active + (Number(($('OCR 擷取｜OCR Agent').first().json.output ?? {})['稅金']) || 0) - (Number(($('OCR 擷取｜OCR Agent').first().json.output ?? {})['總價格']) || 0)) > 1 }}"
             },
             {
               "id": "41df7053-7b01-4414-86e2-0f2eadf4e935",
               "name": "r3_fail",
               "type": "boolean",
-              "value": "={{ Array.isArray(($('OCR Agent').first().json.output ?? {})['品項名稱']) && ($json.sum_item_n === 0 || !String(($('OCR Agent').first().json.output ?? {})['採購單編號'] ?? '').normalize('NFKC').replace(/\\D/g, '') || (Number(($('OCR Agent').first().json.output ?? {})['總價格']) || 0) <= 0) }}"
+              "value": "={{ Array.isArray(($('OCR 擷取｜OCR Agent').first().json.output ?? {})['品項名稱']) && ($json.sum_item_n === 0 || !String(($('OCR 擷取｜OCR Agent').first().json.output ?? {})['採購單編號'] ?? '').normalize('NFKC').replace(/\\D/g, '') || (Number(($('OCR 擷取｜OCR Agent').first().json.output ?? {})['總價格']) || 0) <= 0) }}"
             },
             {
               "id": "6f1e06a1-45f5-4de3-a33b-cdef58a932c2",
               "name": "delivery_date",
               "type": "string",
-              "value": "={{ String(($('OCR Agent').first().json.output ?? {})['送貨日期'] ?? '') }}"
+              "value": "={{ String(($('OCR 擷取｜OCR Agent').first().json.output ?? {})['送貨日期'] ?? '') }}"
             },
             {
               "id": "e0c7c113-8e7e-410a-b70a-3302f8171936",
               "name": "tax",
               "type": "number",
-              "value": "={{ (Number(($('OCR Agent').first().json.output ?? {})['稅金']) || 0) }}"
+              "value": "={{ (Number(($('OCR 擷取｜OCR Agent').first().json.output ?? {})['稅金']) || 0) }}"
             },
             {
               "id": "3b9ebafb-6197-4e61-ae9f-5366ac90f3c4",
@@ -889,7 +900,7 @@
               "id": "cff18797-f1ee-400c-b6ff-35da1ae339c5",
               "name": "items",
               "type": "array",
-              "value": "={{ ($('OCR Agent').first().json.output ?? {})['品項名稱'] ?? [] }}"
+              "value": "={{ ($('OCR 擷取｜OCR Agent').first().json.output ?? {})['品項名稱'] ?? [] }}"
             }
           ]
         },
@@ -897,11 +908,11 @@
           "ignoreConversionErrors": true
         }
       },
-      "notes": "R1 PO = 5100 + 6 digits｜R2 sum(round(單價×數量)) + 稅金 ≈ 總價格 (±1, with or without deleted items)｜R3 required fields"
+      "notes": "R1 採購單號 = 5100 + 6 位數字｜R2 逐筆 round(單價×數量) 加總 + 稅金 ≈ 總價格（±1，扣不扣刪除品項都算符合）｜R3 必填欄位"
     },
     {
       "id": "ae8f5a9f-932e-40e0-8c64-1da40a928c9d",
-      "name": "OCR Result",
+      "name": "OCR 的結果｜OCR Result",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
@@ -930,11 +941,12 @@
         "options": {
           "ignoreConversionErrors": true
         }
-      }
+      },
+      "notes": "依規則檢查的結果決定已存檔（自動入庫）或待覆核，並寫出原因"
     },
     {
       "id": "fb9958b5-8c07-4f32-aba6-800dc66fd3b8",
-      "name": "Write Result Row",
+      "name": "寫入結果｜Write Result Row",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
@@ -1080,11 +1092,12 @@
           "convertFieldsToString": false
         },
         "options": {}
-      }
+      },
+      "notes": "寫入 OCR_DEMO_RESULTS，每張單據一列"
     },
     {
       "id": "03bd8f63-b0ef-4e1c-8727-0a006fd39042",
-      "name": "Report Progress",
+      "name": "回報進度｜Report Progress",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
@@ -1093,7 +1106,7 @@
       ],
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ { type: 'progress', done: $runIndex + 1, total: $('Batch Info').all().length, file_name: $json.file_name, route: $json.route, file: { file_name: $json.file_name, route: $json.route, reason: $json.reason, PO_NO: $json.PO_NO, total_price: $json.total_price, deleted_items: $json.deleted_items, intake: $json.intake, intake_p: $json.intake_p, po_p: $json.po_p, delivery_date: $json.delivery_date ?? '', tax: $json.tax ?? null, line_sum: $json.line_sum ?? null, line_sum_active: $json.line_sum_active ?? null, items: $json.items ?? [] } } }}",
+        "responseBody": "={{ { type: 'progress', done: $runIndex + 1, total: $('批次資訊｜Batch Info').all().length, file_name: $json.file_name, route: $json.route, file: { file_name: $json.file_name, route: $json.route, reason: $json.reason, PO_NO: $json.PO_NO, total_price: $json.total_price, deleted_items: $json.deleted_items, intake: $json.intake, intake_p: $json.intake_p, po_p: $json.po_p, delivery_date: $json.delivery_date ?? '', tax: $json.tax ?? null, line_sum: $json.line_sum ?? null, line_sum_active: $json.line_sum_active ?? null, items: $json.items ?? [] } } }}",
         "options": {
           "enableStreaming": true
         }
@@ -1102,7 +1115,7 @@
     },
     {
       "id": "2773a5af-0b7d-4bc4-a81a-9e91d5c03078",
-      "name": "Aggregate Results",
+      "name": "彙總結果｜Aggregate Results",
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
@@ -1120,7 +1133,7 @@
     },
     {
       "id": "81444dde-ab08-4059-a429-f4ecefb5c39c",
-      "name": "Respond Upload",
+      "name": "回應上傳完成｜Respond Upload",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
@@ -1129,7 +1142,7 @@
       ],
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ { type: 'result', batch_id: $('Batch Info').first().json.batch_id, seconds: Math.round(($now.toMillis() - $('Batch Info').first().json.started_at) / 1000), files: $json.files } }}",
+        "responseBody": "={{ { type: 'result', batch_id: $('批次資訊｜Batch Info').first().json.batch_id, seconds: Math.round(($now.toMillis() - $('批次資訊｜Batch Info').first().json.started_at) / 1000), files: $json.files } }}",
         "options": {
           "enableStreaming": true
         }
@@ -1138,7 +1151,7 @@
     },
     {
       "id": "3594a916-cbf9-4534-a00e-8046e11a42c6",
-      "name": "Webhook History",
+      "name": "歷史紀錄 API｜Webhook History",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
       "position": [
@@ -1163,7 +1176,7 @@
     },
     {
       "id": "12b5d9ca-5928-445b-bba8-afeee36d8e73",
-      "name": "Get Results",
+      "name": "讀取結果｜Get Results",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
@@ -1188,7 +1201,7 @@
     },
     {
       "id": "1b3a30db-31fb-4247-9267-a343065c732b",
-      "name": "Aggregate History",
+      "name": "結果合成清單｜Aggregate History",
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
@@ -1199,11 +1212,12 @@
         "aggregate": "aggregateAllItemData",
         "destinationFieldName": "results",
         "options": {}
-      }
+      },
+      "notes": "所有結果合成一個 results 清單"
     },
     {
       "id": "d5536810-830a-49a9-82ed-045365f58fe3",
-      "name": "Get Items",
+      "name": "讀取品項｜Get Items",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
@@ -1223,11 +1237,12 @@
         "orderByColumn": "createdAt",
         "orderByDirection": "DESC"
       },
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "notes": "所有品項，新的在前"
     },
     {
       "id": "61b7aa06-b680-49d2-877a-6f0a795552ad",
-      "name": "Aggregate Items",
+      "name": "品項合成清單｜Aggregate Items",
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
@@ -1240,11 +1255,12 @@
         "include": "specifiedFields",
         "fieldsToInclude": "batch_id,file_name,Items,Deleted",
         "options": {}
-      }
+      },
+      "notes": "所有品項合成一個 items 清單，只留頁面要用的欄位"
     },
     {
       "id": "3b68989e-93f4-4b19-b963-bd196fa4d477",
-      "name": "Get Reviews",
+      "name": "讀取處理狀態｜Get Reviews",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
@@ -1264,11 +1280,12 @@
         "orderByColumn": "createdAt",
         "orderByDirection": "DESC"
       },
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "notes": "所有人工處理紀錄，新的在前"
     },
     {
       "id": "3cbacbcb-71cb-4b53-9b3d-ae3bba97936c",
-      "name": "Aggregate Reviews",
+      "name": "處理狀態合成清單｜Aggregate Reviews",
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
@@ -1281,11 +1298,12 @@
         "include": "specifiedFields",
         "fieldsToInclude": "result_id,review_status,reviewed_at,review_note,po_fixed,total_fixed",
         "options": {}
-      }
+      },
+      "notes": "所有處理紀錄合成一個 reviews 清單"
     },
     {
       "id": "f5a4f139-d192-45f9-bdb3-6183e871eee9",
-      "name": "Respond History",
+      "name": "回應歷史紀錄｜Respond History",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
@@ -1294,13 +1312,14 @@
       ],
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ { results: $('Aggregate History').first().json.results.filter(r => r.id), items: $('Aggregate Items').first().json.items.filter(i => i.batch_id), reviews: $json.reviews.filter(v => v.result_id) } }}",
+        "responseBody": "={{ { results: $('結果合成清單｜Aggregate History').first().json.results.filter(r => r.id), items: $('品項合成清單｜Aggregate Items').first().json.items.filter(i => i.batch_id), reviews: $json.reviews.filter(v => v.result_id) } }}",
         "options": {}
-      }
+      },
+      "notes": "回傳 { results, items, reviews }，並去掉空白列"
     },
     {
       "id": "a870656b-8464-4f38-b4ae-fcc6a10791ff",
-      "name": "Webhook Review",
+      "name": "人工處理 API｜Webhook Review",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
       "position": [
@@ -1325,7 +1344,7 @@
     },
     {
       "id": "0a4155c3-0694-41d2-842b-824975c5b8b6",
-      "name": "Valid Review?",
+      "name": "檢查處理參數｜Valid Review?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
@@ -1360,7 +1379,7 @@
     },
     {
       "id": "d8f830a2-cb6e-4fe4-b52e-a497b7438974",
-      "name": "Save Review",
+      "name": "儲存處理狀態｜Save Review",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
@@ -1473,7 +1492,7 @@
     },
     {
       "id": "17ca9b92-20d2-4012-a98c-2dfdf53e8642",
-      "name": "Respond Review",
+      "name": "回應處理成功｜Respond Review",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
@@ -1484,11 +1503,12 @@
         "respondWith": "json",
         "responseBody": "={{ { ok: true, result_id: $json.result_id, review_status: $json.review_status, reviewed_at: $json.reviewed_at, review_note: $json.review_note, po_fixed: $json.po_fixed, total_fixed: $json.total_fixed } }}",
         "options": {}
-      }
+      },
+      "notes": "回傳存好的處理狀態"
     },
     {
       "id": "c2b5b579-f6bb-41fb-9981-bacd7a6ab20b",
-      "name": "Respond Bad Review",
+      "name": "回應參數錯誤｜Respond Bad Review",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
@@ -1501,11 +1521,12 @@
         "options": {
           "responseCode": 400
         }
-      }
+      },
+      "notes": "參數不對時回 400，不寫入資料"
     },
     {
       "id": "4c804c36-021d-4e99-8984-b3b88b58bc27",
-      "name": "Webhook Delete",
+      "name": "刪除 API｜Webhook Delete",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
       "position": [
@@ -1531,7 +1552,7 @@
     },
     {
       "id": "26c172a8-8456-449c-a505-c7b8475c05c3",
-      "name": "Valid Delete?",
+      "name": "檢查刪除參數｜Valid Delete?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
@@ -1566,7 +1587,7 @@
     },
     {
       "id": "c9bfb720-6f73-4df9-821e-75ad1e517125",
-      "name": "Bad Delete",
+      "name": "參數錯誤｜Bad Delete",
       "type": "n8n-nodes-base.stopAndError",
       "typeVersion": 1,
       "position": [
@@ -1576,11 +1597,12 @@
       "parameters": {
         "errorType": "errorMessage",
         "errorMessage": "參數錯誤：ids 必須是 1～200 個正整數"
-      }
+      },
+      "notes": "參數不對時讓請求失敗，不刪任何資料"
     },
     {
       "id": "100ff54d-d4ca-4aa6-8e64-66b6d0ef144f",
-      "name": "Split Delete Ids",
+      "name": "拆成單筆 id｜Split Delete Ids",
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
       "position": [
@@ -1593,11 +1615,12 @@
         "options": {
           "destinationFieldName": "id"
         }
-      }
+      },
+      "notes": "把 ids 清單拆成一筆一個 id"
     },
     {
       "id": "e6c47c7d-b2e8-4d1e-87e2-dd22b058e172",
-      "name": "Get Delete Targets",
+      "name": "讀取要刪的單據｜Get Delete Targets",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
@@ -1628,7 +1651,7 @@
     },
     {
       "id": "911ffdd7-029f-45ff-a37a-816c20486e47",
-      "name": "Found Targets",
+      "name": "確認資料完整｜Found Targets",
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
       "position": [
@@ -1663,7 +1686,7 @@
     },
     {
       "id": "00ddab56-c325-4d43-af93-5916966eb8f3",
-      "name": "Delete Item Rows",
+      "name": "刪除品項｜Delete Item Rows",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
@@ -1699,7 +1722,7 @@
     },
     {
       "id": "183a2c79-5eb1-4036-8a40-501d8807cbd6",
-      "name": "Delete Review Row",
+      "name": "刪除處理狀態｜Delete Review Row",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
@@ -1725,11 +1748,12 @@
           ]
         },
         "options": {}
-      }
+      },
+      "notes": "刪除 OCR_DEMO_REVIEWS 裡這張單據的處理紀錄"
     },
     {
       "id": "6c7c5b7f-bdef-49ab-a247-216698f29130",
-      "name": "Delete Result Row",
+      "name": "刪除結果｜Delete Result Row",
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
@@ -1755,7 +1779,8 @@
           ]
         },
         "options": {}
-      }
+      },
+      "notes": "刪除 OCR_DEMO_RESULTS 裡這張單據"
     },
     {
       "id": "9fc915ed-bc41-48e4-bbe0-98c211b6f14c",
@@ -1807,510 +1832,510 @@
     }
   ],
   "connections": {
-    "Webhook Login": {
+    "登入檢查｜Webhook Login": {
       "main": [
         [
           {
-            "node": "Respond Login",
+            "node": "回應登入成功｜Respond Login",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Webhook Upload": {
+    "接收上傳｜Webhook Upload": {
       "main": [
         [
           {
-            "node": "Split Files",
+            "node": "拆成單張｜Split Files",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Split Files": {
+    "拆成單張｜Split Files": {
       "main": [
         [
           {
-            "node": "Limit 20 Files",
+            "node": "最多 20 張｜Limit 20 Files",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Limit 20 Files": {
+    "最多 20 張｜Limit 20 Files": {
       "main": [
         [
           {
-            "node": "Batch Info",
+            "node": "批次資訊｜Batch Info",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Batch Info": {
+    "批次資訊｜Batch Info": {
       "main": [
         [
           {
-            "node": "Loop Over Files",
+            "node": "逐張處理｜Loop Over Files",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Loop Over Files": {
+    "逐張處理｜Loop Over Files": {
       "main": [
         [
           {
-            "node": "Aggregate Results",
+            "node": "彙總結果｜Aggregate Results",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Check Image",
+            "node": "檢查圖片｜Check Image",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Check Image": {
+    "檢查圖片｜Check Image": {
       "main": [
         [
           {
-            "node": "Merge Gate A",
+            "node": "合併決策結果｜Merge Gate A",
             "type": "main",
             "index": 0
           },
           {
-            "node": "Normalize For Decision",
+            "node": "縮圖給決策模型｜Normalize For Decision",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Normalize For Decision": {
+    "縮圖給決策模型｜Normalize For Decision": {
       "main": [
         [
           {
-            "node": "Decision Image Base64",
+            "node": "縮圖轉 Base64｜Decision Image Base64",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Decision Image Base64": {
+    "縮圖轉 Base64｜Decision Image Base64": {
       "main": [
         [
           {
-            "node": "Gate A Decision",
+            "node": "呼叫決策模型｜Gate A Decision",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Gate A Decision": {
+    "呼叫決策模型｜Gate A Decision": {
       "main": [
         [
           {
-            "node": "Merge Gate A",
+            "node": "合併決策結果｜Merge Gate A",
             "type": "main",
             "index": 1
           }
         ]
       ]
     },
-    "Merge Gate A": {
+    "合併決策結果｜Merge Gate A": {
       "main": [
         [
           {
-            "node": "Read Gate A",
+            "node": "整理決策結果｜Read Gate A",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Read Gate A": {
+    "整理決策結果｜Read Gate A": {
       "main": [
         [
           {
-            "node": "Needs OCR?",
+            "node": "要跑 OCR 嗎？｜Needs OCR?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Needs OCR?": {
+    "要跑 OCR 嗎？｜Needs OCR?": {
       "main": [
         [
           {
-            "node": "OCR Agent",
+            "node": "OCR 擷取｜OCR Agent",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Skip Result",
+            "node": "略過 OCR 的結果｜Skip Result",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "OCR Model": {
+    "OCR 模型｜OCR Model": {
       "ai_languageModel": [
         [
           {
-            "node": "OCR Agent",
+            "node": "OCR 擷取｜OCR Agent",
             "type": "ai_languageModel",
             "index": 0
           }
         ]
       ]
     },
-    "OCR Output Parser": {
+    "OCR 輸出格式｜OCR Output Parser": {
       "ai_outputParser": [
         [
           {
-            "node": "OCR Agent",
+            "node": "OCR 擷取｜OCR Agent",
             "type": "ai_outputParser",
             "index": 0
           }
         ]
       ]
     },
-    "OCR Fix Model": {
+    "格式修正模型｜OCR Fix Model": {
       "ai_languageModel": [
         [
           {
-            "node": "OCR Output Parser",
+            "node": "OCR 輸出格式｜OCR Output Parser",
             "type": "ai_languageModel",
             "index": 0
           }
         ]
       ]
     },
-    "OCR Agent": {
+    "OCR 擷取｜OCR Agent": {
       "main": [
         [
           {
-            "node": "Split OCR Items",
+            "node": "拆成單筆品項｜Split OCR Items",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Split OCR Items": {
+    "拆成單筆品項｜Split OCR Items": {
       "main": [
         [
           {
-            "node": "Line Amounts",
+            "node": "計算每筆金額｜Line Amounts",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Line Amounts": {
+    "計算每筆金額｜Line Amounts": {
       "main": [
         [
           {
-            "node": "Real Items Only",
+            "node": "只留真的品項｜Real Items Only",
             "type": "main",
             "index": 0
           },
           {
-            "node": "Sum Lines",
+            "node": "加總金額｜Sum Lines",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Real Items Only": {
+    "只留真的品項｜Real Items Only": {
       "main": [
         [
           {
-            "node": "Write Item Rows",
+            "node": "寫入品項｜Write Item Rows",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Sum Lines": {
+    "加總金額｜Sum Lines": {
       "main": [
         [
           {
-            "node": "Check Rules",
+            "node": "規則檢查｜Check Rules",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Check Rules": {
+    "規則檢查｜Check Rules": {
       "main": [
         [
           {
-            "node": "OCR Result",
+            "node": "OCR 的結果｜OCR Result",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Skip Result": {
+    "略過 OCR 的結果｜Skip Result": {
       "main": [
         [
           {
-            "node": "Report Progress",
+            "node": "回報進度｜Report Progress",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "OCR Result": {
+    "OCR 的結果｜OCR Result": {
       "main": [
         [
           {
-            "node": "Report Progress",
+            "node": "回報進度｜Report Progress",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Report Progress": {
+    "回報進度｜Report Progress": {
       "main": [
         [
           {
-            "node": "Write Result Row",
+            "node": "寫入結果｜Write Result Row",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Write Result Row": {
+    "寫入結果｜Write Result Row": {
       "main": [
         [
           {
-            "node": "Loop Over Files",
+            "node": "逐張處理｜Loop Over Files",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Aggregate Results": {
+    "彙總結果｜Aggregate Results": {
       "main": [
         [
           {
-            "node": "Respond Upload",
+            "node": "回應上傳完成｜Respond Upload",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Webhook History": {
+    "歷史紀錄 API｜Webhook History": {
       "main": [
         [
           {
-            "node": "Get Results",
+            "node": "讀取結果｜Get Results",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Get Results": {
+    "讀取結果｜Get Results": {
       "main": [
         [
           {
-            "node": "Aggregate History",
+            "node": "結果合成清單｜Aggregate History",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Aggregate History": {
+    "結果合成清單｜Aggregate History": {
       "main": [
         [
           {
-            "node": "Get Items",
+            "node": "讀取品項｜Get Items",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Get Items": {
+    "讀取品項｜Get Items": {
       "main": [
         [
           {
-            "node": "Aggregate Items",
+            "node": "品項合成清單｜Aggregate Items",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Aggregate Items": {
+    "品項合成清單｜Aggregate Items": {
       "main": [
         [
           {
-            "node": "Get Reviews",
+            "node": "讀取處理狀態｜Get Reviews",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Get Reviews": {
+    "讀取處理狀態｜Get Reviews": {
       "main": [
         [
           {
-            "node": "Aggregate Reviews",
+            "node": "處理狀態合成清單｜Aggregate Reviews",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Aggregate Reviews": {
+    "處理狀態合成清單｜Aggregate Reviews": {
       "main": [
         [
           {
-            "node": "Respond History",
+            "node": "回應歷史紀錄｜Respond History",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Webhook Review": {
+    "人工處理 API｜Webhook Review": {
       "main": [
         [
           {
-            "node": "Valid Review?",
+            "node": "檢查處理參數｜Valid Review?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Valid Review?": {
+    "檢查處理參數｜Valid Review?": {
       "main": [
         [
           {
-            "node": "Save Review",
+            "node": "儲存處理狀態｜Save Review",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Respond Bad Review",
+            "node": "回應參數錯誤｜Respond Bad Review",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Save Review": {
+    "儲存處理狀態｜Save Review": {
       "main": [
         [
           {
-            "node": "Respond Review",
+            "node": "回應處理成功｜Respond Review",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Webhook Delete": {
+    "刪除 API｜Webhook Delete": {
       "main": [
         [
           {
-            "node": "Valid Delete?",
+            "node": "檢查刪除參數｜Valid Delete?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Valid Delete?": {
+    "檢查刪除參數｜Valid Delete?": {
       "main": [
         [
           {
-            "node": "Split Delete Ids",
+            "node": "拆成單筆 id｜Split Delete Ids",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Bad Delete",
+            "node": "參數錯誤｜Bad Delete",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Split Delete Ids": {
+    "拆成單筆 id｜Split Delete Ids": {
       "main": [
         [
           {
-            "node": "Get Delete Targets",
+            "node": "讀取要刪的單據｜Get Delete Targets",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Get Delete Targets": {
+    "讀取要刪的單據｜Get Delete Targets": {
       "main": [
         [
           {
-            "node": "Found Targets",
+            "node": "確認資料完整｜Found Targets",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Found Targets": {
+    "確認資料完整｜Found Targets": {
       "main": [
         [
           {
-            "node": "Delete Item Rows",
+            "node": "刪除品項｜Delete Item Rows",
             "type": "main",
             "index": 0
           },
           {
-            "node": "Delete Review Row",
+            "node": "刪除處理狀態｜Delete Review Row",
             "type": "main",
             "index": 0
           },
           {
-            "node": "Delete Result Row",
+            "node": "刪除結果｜Delete Result Row",
             "type": "main",
             "index": 0
           }

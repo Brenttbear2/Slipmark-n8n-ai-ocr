@@ -91,17 +91,17 @@ const allNodes = [
   node('Webhook Upload', 'n8n-nodes-base.webhook', 2.2, { httpMethod: 'POST', path: 'ocr-demo', authentication: 'basicAuth', responseMode: 'streaming', options: {} },
     { ...BASIC_AUTH, webhookId: hid('webhook:upload'), notes: '上傳頁面送出照片：POST /webhook/ocr-demo（multipart，每張照片一個 binary；頁面自己帶 Authorization 標頭）。串流回應：每張完成回傳一次進度，最後回傳整批結果。' }),
   node('Split Files', 'n8n-nodes-base.splitOut', 1, { fieldToSplitOut: '$binary', include: 'noOtherFields', options: { includeBinary: true } },
-    { notes: 'One item per uploaded file (splits the binary properties).' }),
+    { notes: '每個上傳的檔案拆成一筆（依 binary 屬性拆開）' }),
   node('Limit 20 Files', 'n8n-nodes-base.limit', 1, { maxItems: 20 }),
   node('Batch Info', 'n8n-nodes-base.set', 3.4, set([
     ['batch_id', 'string', "={{ 'B' + $today.toFormat('yyyyMMdd') + '-' + $execution.id }}"],
     ['file_name', 'string', '={{ $binary[Object.keys($binary)[0]].fileName }}'],
     ['started_at', 'number', '={{ $now.toMillis() }}'],
   ], { keep: true, keepBinary: true })),
-  node('Loop Over Files', 'n8n-nodes-base.splitInBatches', 3, { options: {} }, { notes: 'One file per iteration; each file writes its result row before the next starts.' }),
+  node('Loop Over Files', 'n8n-nodes-base.splitInBatches', 3, { options: {} }, { notes: '一次處理一張；每張寫完結果列才換下一張' }),
   // ── 每張：Decision 關卡 A ──
   node('Check Image', 'n8n-nodes-base.editImage', 2, { operation: 'information', dataPropertyName: '={{ Object.keys($binary)[0] }}' },
-    { onError: 'continueRegularOutput', notes: 'Reads image size. A corrupt file continues with an error field → Skip Result marks it 失敗.' }),
+    { onError: 'continueRegularOutput', notes: '讀取圖片尺寸。檔案損毀時帶著錯誤欄位繼續往下，由「略過 OCR 的結果」標成失敗' }),
   from(m1, 'Normalize For Decision', { onError: 'continueRegularOutput' }),
   from(m1, 'Decision Image Base64', { onError: 'continueRegularOutput' }),
   // OpenRouter 的 Decisions API 已有正式版 v1，舊的 alpha 網址之後可能停用
@@ -134,7 +134,7 @@ const allNodes = [
   from(m1, 'OCR Output Parser'),
   from(m1, 'OCR Fix Model'),
   node('Split OCR Items', 'n8n-nodes-base.splitOut', 1, { fieldToSplitOut: 'output.品項名稱', include: 'noOtherFields', options: {} },
-    { alwaysOutputData: true, onError: 'continueRegularOutput', notes: 'Always outputs at least one item so the loop continues even with 0 items / OCR failure.' }),
+    { alwaysOutputData: true, onError: 'continueRegularOutput', notes: '就算 0 個品項或 OCR 失敗，也至少輸出一筆，迴圈才能繼續' }),
   node('Line Amounts', 'n8n-nodes-base.set', 3.4, set([
     ['item_name', 'string', "={{ $json['項目'] ?? '' }}"],
     ['deleted', 'boolean', "={{ $json['已刪除'] === true }}"],
@@ -170,7 +170,7 @@ const allNodes = [
     ['line_sum', 'number', '={{ $json.sum_line }}'],
     ['line_sum_active', 'number', '={{ $json.sum_line_active }}'],
     ['items', 'array', `={{ (${OCR} ?? {})['品項名稱'] ?? [] }}`],
-  ]), { notes: 'R1 PO = 5100 + 6 digits｜R2 sum(round(單價×數量)) + 稅金 ≈ 總價格 (±1, with or without deleted items)｜R3 required fields' }),
+  ]), { notes: 'R1 採購單號 = 5100 + 6 位數字｜R2 逐筆 round(單價×數量) 加總 + 稅金 ≈ 總價格（±1，扣不扣刪除品項都算符合）｜R3 必填欄位' }),
   node('OCR Result', 'n8n-nodes-base.set', 3.4, set([
     ['reason', 'string', "={{ [$json.gate_note, $json.ocr_ok ? '' : 'OCR 擷取失敗', $json.r1_fail ? 'R1 採購單編號格式不符' : '', $json.r2_fail ? 'R2 金額加總不符' : '', $json.r3_fail ? 'R3 必填欄位缺漏' : ''].filter(Boolean).join('；') }}"],
     ['route', 'string', "={{ $json.gate_note || !$json.ocr_ok || $json.r1_fail || $json.r2_fail || $json.r3_fail ? '待覆核' : '自動入庫' }}"],
@@ -383,6 +383,83 @@ const connections = {
 // 畫布群組（n8n 2.28+）：成員要是一段相連、單一入口與出口的節點，且不能含觸發節點。
 if (!WITH_DELETE) for (const k of DELETE_NODES) delete connections[k];
 
+// ── 畫布上的節點名稱：「中文｜English」 ──
+// 這個腳本內部（連線、位置、群組）一律用英文名稱，最後才統一改名；運算式裡的 $('英文名稱') 也一起改。
+// 節點 ID 由英文名稱產生，改名不會變。第二欄有值時會取代節點說明（補上空白的說明，或取代 M1 沿用的英文說明）。
+const LABELS = {
+  'Webhook Login': ['登入檢查'],
+  'Respond Login': ['回應登入成功'],
+  'Webhook Upload': ['接收上傳'],
+  'Split Files': ['拆成單張'],
+  'Limit 20 Files': ['最多 20 張', '單批最多處理 20 張，超過的不處理'],
+  'Batch Info': ['批次資訊', '產生批次編號 batch_id（B 日期 - 執行編號），並取出檔名'],
+  'Loop Over Files': ['逐張處理'],
+  'Check Image': ['檢查圖片'],
+  'Normalize For Decision': ['縮圖給決策模型', 'Decision-1.1 只接受每邊 280～1568 px 的 PNG/JPEG。縮圖另存到 binary「small」，OCR 仍用原圖'],
+  'Decision Image Base64': ['縮圖轉 Base64', '把縮圖轉成 Base64 文字，放進 Decision API 的請求'],
+  'Gate A Decision': ['呼叫決策模型', '為什麼用 HTTP：n8n 沒有 OpenRouter Decisions API 的原生節點。問兩題：intake（是不是進貨單據）、has_po_no（有沒有 5100 採購單號）。呼叫失敗時照跑 OCR，並轉待覆核'],
+  'Merge Gate A': ['合併決策結果', '輸入 1 = 原本的項目（保留原尺寸圖片給 OCR）；輸入 2 = 決策模型的回應'],
+  'Read Gate A': ['整理決策結果', '把決策模型的回答整理成 intake、intake_p（信心度）、po_p（有採購單號的機率）'],
+  'Needs OCR?': ['要跑 OCR 嗎？'],
+  'Skip Result': ['略過 OCR 的結果'],
+  'OCR Agent': ['OCR 擷取', '用原尺寸圖片擷取欄位，並逐筆標記被手寫劃掉的品項（已刪除）'],
+  'OCR Model': ['OCR 模型', 'gemini-helium，思考強度 minimal'],
+  'OCR Output Parser': ['OCR 輸出格式', '規定 OCR 輸出的 JSON 格式；格式不符時交給「格式修正模型」自動修正'],
+  'OCR Fix Model': ['格式修正模型', 'OCR 輸出格式不符時，用這個模型修正成規定的 JSON'],
+  'Split OCR Items': ['拆成單筆品項'],
+  'Line Amounts': ['計算每筆金額', '每筆品項 round(單價×數量)，並記下是否被劃掉'],
+  'Real Items Only': ['只留真的品項', '去掉 OCR 沒有品項時補上的空白列，只把真的品項寫進品項表'],
+  'Write Item Rows': ['寫入品項', '寫入 OCR_DEMO_ITEMS，每個品項一列'],
+  'Sum Lines': ['加總金額', '加總全部品項、未刪除品項的金額，以及品項數、刪除數'],
+  'Check Rules': ['規則檢查'],
+  'OCR Result': ['OCR 的結果', '依規則檢查的結果決定已存檔（自動入庫）或待覆核，並寫出原因'],
+  'Write Result Row': ['寫入結果', '寫入 OCR_DEMO_RESULTS，每張單據一列'],
+  'Report Progress': ['回報進度'],
+  'Aggregate Results': ['彙總結果'],
+  'Respond Upload': ['回應上傳完成'],
+  'Webhook History': ['歷史紀錄 API'],
+  'Get Results': ['讀取結果'],
+  'Aggregate History': ['結果合成清單', '所有結果合成一個 results 清單'],
+  'Get Items': ['讀取品項', '所有品項，新的在前'],
+  'Aggregate Items': ['品項合成清單', '所有品項合成一個 items 清單，只留頁面要用的欄位'],
+  'Get Reviews': ['讀取處理狀態', '所有人工處理紀錄，新的在前'],
+  'Aggregate Reviews': ['處理狀態合成清單', '所有處理紀錄合成一個 reviews 清單'],
+  'Respond History': ['回應歷史紀錄', '回傳 { results, items, reviews }，並去掉空白列'],
+  'Webhook Review': ['人工處理 API'],
+  'Valid Review?': ['檢查處理參數'],
+  'Save Review': ['儲存處理狀態'],
+  'Respond Review': ['回應處理成功', '回傳存好的處理狀態'],
+  'Respond Bad Review': ['回應參數錯誤', '參數不對時回 400，不寫入資料'],
+  'Webhook Delete': ['刪除 API'],
+  'Valid Delete?': ['檢查刪除參數'],
+  'Bad Delete': ['參數錯誤', '參數不對時讓請求失敗，不刪任何資料'],
+  'Split Delete Ids': ['拆成單筆 id', '把 ids 清單拆成一筆一個 id'],
+  'Get Delete Targets': ['讀取要刪的單據'],
+  'Found Targets': ['確認資料完整'],
+  'Delete Item Rows': ['刪除品項'],
+  'Delete Review Row': ['刪除處理狀態', '刪除 OCR_DEMO_REVIEWS 裡這張單據的處理紀錄'],
+  'Delete Result Row': ['刪除結果', '刪除 OCR_DEMO_RESULTS 裡這張單據'],
+};
+const label = (en) => (LABELS[en] ? `${LABELS[en][0]}｜${en}` : en);
+for (const n of nodes) {
+  if (n.type.endsWith('stickyNote')) continue;
+  if (!LABELS[n.name]) throw new Error('no label for ' + n.name);
+  if (LABELS[n.name][1]) n.notes = LABELS[n.name][1];
+}
+// 運算式裡的 $('英文名稱') 改成新名稱
+const renameRefs = (v) => {
+  if (typeof v === 'string') return v.replace(/\$\('([^']+)'\)/g, (m, en) => (LABELS[en] ? `$('${label(en)}')` : m));
+  if (Array.isArray(v)) return v.map(renameRefs);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, renameRefs(x)]));
+  return v;
+};
+for (const n of nodes) { n.parameters = renameRefs(n.parameters); n.name = label(n.name); }
+for (const k of Object.keys(connections)) {
+  const out = connections[k];
+  for (const type of Object.keys(out)) for (const branch of out[type]) for (const c of branch ?? []) c.node = label(c.node);
+  delete connections[k]; connections[label(k)] = out;
+}
+
 const GROUPS = [
   ['① 接收上傳與拆檔', '一個檔案拆成一筆 → 單批最多 20 張 → 產生 batch_id', ['Split Files', 'Limit 20 Files', 'Batch Info']],
   ['② Decision 關卡 A（Microsoft-Decision-1.1）', '檢查圖片 → 縮圖 → 問決策模型：是不是進貨單據？有沒有 5100 編號？→ 整理成 intake / 機率',
@@ -396,7 +473,7 @@ const GROUPS = [
 ];
 const nodeGroups = GROUPS.map(([name, description, members]) => ({
   id: hid('group:' + name), name, description,
-  nodeIds: members.map((m) => { const n = nodes.find((x) => x.name === m); if (!n) throw new Error('group member missing: ' + m); return n.id; }),
+  nodeIds: members.map((m) => { const n = nodes.find((x) => x.name === label(m)); if (!n) throw new Error('group member missing: ' + m); return n.id; }),
 }));
 
 const wf = { name: 'OCR Demo: 單據批次辨識', nodes, connections, nodeGroups, settings: { executionOrder: 'v1' } };
