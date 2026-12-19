@@ -1532,7 +1532,7 @@
         "color": 4,
         "width": 700,
         "height": 960,
-        "content": "## 📋 資料表欄位對照\nn8n 資料表的欄位名稱只能用英文，對照如下。\n\n### OCR_DEMO_RESULTS（每張單據一筆）\n- `batch_id`：批次編號（B 日期 - 執行編號）\n- `file_name`：檔名\n- `route`：處理結果（自動入庫／待覆核／退回／失敗）\n- `reason`：待覆核、退回或失敗的原因\n- `PO_NO`：採購單編號\n- `total_price`：總價格（含稅）\n- `deleted_items`：被劃掉的品項數\n- `intake`：Decision 判斷的單據類型（進貨單據／非進貨單據／影像不清／未知）\n- `intake_p`：上面判斷的信心度（%）\n- `po_p`：Decision 認為有 5100 採購單號的機率（%）\n\n### OCR_DEMO_ITEMS（每個品項一筆，只寫有跑 OCR 的單據）\n- `batch_id`、`file_name`：同上\n- `PO_NO`：採購單編號\n- `Items`：品項名稱\n- `Total_price`：整張單據的總價格\n- `Deleted`：是否被劃掉（true = 已劃掉）\n\n### OCR_DEMO_REVIEWS（歷史紀錄的處理狀態，一張單據一筆）\n- `result_id`：對應 OCR_DEMO_RESULTS 的 id\n- `review_status`：已處理／未處理（沒有紀錄 = 未處理）\n- `reviewed_at`：標記已處理的時間\n- `review_note`：處理備註\n- `po_fixed`／`total_fixed`：人工修正後的採購單號／總價（空白 = 沒修正；AI 原本讀到的值留在 OCR_DEMO_RESULTS）\n\n---\n註：2026-11-22 以前的舊資料，`route`／`intake` 是英文代碼，`intake_p`／`po_p` 是 0～1 的小數。"
+        "content": "## 📋 資料表欄位對照\nn8n 資料表的欄位名稱只能用英文，對照如下。\n\n### OCR_DEMO_RESULTS（每張單據一筆）\n- `batch_id`：批次編號（B 日期 - 執行編號）\n- `file_name`：檔名\n- `route`：處理結果（自動入庫／待覆核／退回／失敗；頁面把「自動入庫」顯示為「已存檔」）\n- `reason`：待覆核、退回或失敗的原因\n- `PO_NO`：採購單編號\n- `total_price`：總價格（含稅）\n- `deleted_items`：被劃掉的品項數\n- `intake`：Decision 判斷的單據類型（進貨單據／非進貨單據／影像不清／未知）\n- `intake_p`：上面判斷的信心度（%）\n- `po_p`：Decision 認為有 5100 採購單號的機率（%）\n\n### OCR_DEMO_ITEMS（每個品項一筆，只寫有跑 OCR 的單據）\n- `batch_id`、`file_name`：同上\n- `PO_NO`：採購單編號\n- `Items`：品項名稱\n- `Total_price`：整張單據的總價格\n- `Deleted`：是否被劃掉（true = 已劃掉）\n\n### OCR_DEMO_REVIEWS（歷史紀錄的處理狀態，一張單據一筆）\n- `result_id`：對應 OCR_DEMO_RESULTS 的 id\n- `review_status`：已處理／未處理（沒有紀錄 = 未處理）\n- `reviewed_at`：標記已處理的時間\n- `review_note`：處理備註\n- `po_fixed`／`total_fixed`：人工修正後的採購單號／總價（空白 = 沒修正；AI 原本讀到的值留在 OCR_DEMO_RESULTS）\n\n---\n註：2026-11-22 以前的舊資料，`route`／`intake` 是英文代碼，`intake_p`／`po_p` 是 0～1 的小數。"
       }
     },
     {
@@ -1547,8 +1547,8 @@
       "parameters": {
         "color": 5,
         "width": 460,
-        "height": 380,
-        "content": "## 🌐 上傳頁面（API）\n頁面是獨立的靜態網頁：repo 的 `web/index.html`，部署在 GitHub Pages。這個工作流程只提供 API：\n- 登入檢查：`GET /webhook/ocr-demo`\n- 上傳：`POST /webhook/ocr-demo`（串流：每張一段進度，最後一段是整批結果）\n- 歷史紀錄：`GET /webhook/ocr-demo/history`\n- 標記處理狀態：`POST /webhook/ocr-demo/review`\n\n全部都用 Basic Auth（n8n 憑證「OCR Demo 上傳頁 Basic Auth」）。"
+        "height": 420,
+        "content": "## 🌐 上傳頁面（API）\n頁面是獨立的靜態網頁：repo 的 `web/index.html`，部署在 GitHub Pages。這個工作流程只提供 API：\n- 登入檢查：`GET /webhook/ocr-demo`\n- 上傳：`POST /webhook/ocr-demo`（串流：每張一段進度，最後一段是整批結果）\n- 歷史紀錄：`GET /webhook/ocr-demo/history`\n- 人工處理（修正、標記已處理）：`POST /webhook/ocr-demo/review`\n\n全部都用 Basic Auth（n8n 憑證「OCR Demo 上傳頁 Basic Auth」）。"
       }
     }
   ],

@@ -49,6 +49,12 @@ const tableGet = (tableId) => ({
   resource: 'row', operation: 'get', dataTableId: { __rl: true, value: tableId, mode: 'id' },
   returnAll: true, orderBy: true, orderByColumn: 'createdAt', orderByDirection: 'DESC',
 });
+// 依條件讀取／刪除列。一定用 allConditions：預設的 anyCondition 只要符合任一條件就會刪
+const tableWhere = (operation, tableId, conds) => ({
+  resource: 'row', operation, dataTableId: { __rl: true, value: tableId, mode: 'id' }, matchType: 'allConditions',
+  filters: { conditions: conds.map(([keyName, keyValue]) => ({ keyName, condition: 'eq', keyValue })) },
+  ...(operation === 'get' ? { returnAll: true } : { options: {} }),
+});
 const RESULTS_TABLE = 'u0vMZI8Uw4bpjnyZ'; // OCR_DEMO_RESULTS
 const ITEMS_TABLE = 'CfonWvfPsTnutI6Z'; // OCR_DEMO_ITEMS
 const REVIEWS_TABLE = 'aHXVzQcl5QMQ3U7w'; // OCR_DEMO_REVIEWS
@@ -68,10 +74,14 @@ const resultFields = (o) => [
   ['intake_p', 'number', o.intake_p], ['po_p', 'number', o.po_p], ['total_price', 'number', o.total_price ?? 0], ['deleted_items', 'number', o.deleted_items ?? 0],
 ];
 
-// 兩個 Webhook 都用 Basic Auth 保護（帳密存在 n8n 憑證裡，不進 repo；換密碼直接改 n8n 憑證，不必重新部署）
+// 所有 Webhook 都用 Basic Auth 保護（帳密存在 n8n 憑證裡，不進 repo；換密碼直接改 n8n 憑證，不必重新部署）
+// 刪除單據的 API 還沒部署：先不產生這組節點，下一階段改成 true 再部署（網頁的勾選刪除也同時打開）
+const WITH_DELETE = false;
+const DELETE_NODES = ['Webhook Delete', 'Valid Delete?', 'Bad Delete', 'Split Delete Ids', 'Get Delete Targets', 'Found Targets', 'Delete Item Rows', 'Delete Review Row', 'Delete Result Row'];
+
 const BASIC_AUTH = { credentials: { httpBasicAuth: { id: 'DQSaOMYmD13n1Mdl', name: 'OCR Demo 上傳頁 Basic Auth' } } };
 
-const nodes = [
+const allNodes = [
   // ── 登入檢查（上傳頁面的登入框用來確認帳密）──
   node('Webhook Login', 'n8n-nodes-base.webhook', 2.2, { httpMethod: 'GET', path: 'ocr-demo', authentication: 'basicAuth', responseMode: 'responseNode', options: {} },
     { ...BASIC_AUTH, webhookId: hid('webhook:page'), notes: '上傳頁面的登入框用來確認帳密：GET /webhook/ocr-demo。帳密正確回 { ok: true }，錯誤由 n8n 直接回 401。' }),
@@ -238,11 +248,31 @@ const nodes = [
   node('Respond Bad Review', 'n8n-nodes-base.respondToWebhook', 1.5, {
     respondWith: 'json', responseBody: '{ "ok": false, "error": "參數錯誤" }', options: { responseCode: 400 },
   }),
+  // ── 刪除單據：歷史紀錄勾選後批次刪除，結果、品項、處理狀態三張表一起刪 ──
+  // 回應模式是「最後一個節點跑完才回應」：三個刪除分支都可能沒有輸出（例如退回的單據沒有品項），
+  // 用 Respond to Webhook 會等不到；參數錯誤時由 Stop and Error 讓請求失敗。
+  node('Webhook Delete', 'n8n-nodes-base.webhook', 2.2, { httpMethod: 'POST', path: 'ocr-demo/delete', authentication: 'basicAuth', responseMode: 'lastNode', responseData: 'noData', options: {} },
+    { ...BASIC_AUTH, webhookId: hid('webhook:delete'), notes: '歷史紀錄的「刪除」：POST /webhook/ocr-demo/delete，JSON { ids: [結果 id, ...] }，一次最多 200 筆。成功回 200（沒有內容）' }),
+  node('Valid Delete?', 'n8n-nodes-base.if', 2.4, boolIf(
+    "Array.isArray($json.body?.ids) && $json.body.ids.length > 0 && $json.body.ids.length <= 200 && $json.body.ids.every(i => Number.isInteger(i) && i > 0)"),
+    { notes: 'ids 必須是 1～200 個正整數' }),
+  node('Bad Delete', 'n8n-nodes-base.stopAndError', 1, { errorType: 'errorMessage', errorMessage: '參數錯誤：ids 必須是 1～200 個正整數' }),
+  node('Split Delete Ids', 'n8n-nodes-base.splitOut', 1, { fieldToSplitOut: 'body.ids', include: 'noOtherFields', options: { destinationFieldName: 'id' } }),
+  node('Get Delete Targets', 'n8n-nodes-base.dataTable', 1.1, tableWhere('get', RESULTS_TABLE, [['id', '={{ $json.id }}']]),
+    { notes: '先讀出要刪的結果列，取得 batch_id、file_name，才能刪對應的品項' }),
+  node('Found Targets', 'n8n-nodes-base.filter', 2.2, boolIf("Number($json.id) > 0 && String($json.batch_id ?? '') !== '' && String($json.file_name ?? '') !== ''"),
+    { notes: '防呆：缺 id、batch_id 或 file_name 的不刪，避免條件變成空白而刪到別的資料' }),
+  node('Delete Item Rows', 'n8n-nodes-base.dataTable', 1.1, tableWhere('deleteRows', ITEMS_TABLE, [['batch_id', '={{ $json.batch_id }}'], ['file_name', '={{ $json.file_name }}']]),
+    { notes: '品項表沒有結果 id，用「同批次 + 同檔名」對應（兩個條件都要符合）' }),
+  node('Delete Review Row', 'n8n-nodes-base.dataTable', 1.1, tableWhere('deleteRows', REVIEWS_TABLE, [['result_id', '={{ $json.id }}']])),
+  node('Delete Result Row', 'n8n-nodes-base.dataTable', 1.1, tableWhere('deleteRows', RESULTS_TABLE, [['id', '={{ $json.id }}']])),
   // ── 說明 ──
   node('說明：Decision 關卡 A 的問題', 'n8n-nodes-base.stickyNote', 1, { color: 6, width: 700, height: 900, content: "## 🧭 Decision 關卡 A（Microsoft-Decision-1.1）\n節點：**Gate A Decision**（HTTP `POST /api/v1/decisions`）\n輸入：Normalize For Decision 縮到最長邊 1568 px 的 JPEG\n只判斷「這張要不要跑 OCR」，**不擷取任何欄位**。\n\n---\n### 問題 1　`intake`（choice 單選）\n**這張圖片能否進行進貨單據辨識？**\n- `ok`（寫入「進貨單據」）：供應商的進貨單據（送貨單、出貨單、交貨單、銷貨單、估價單、發票等），有品項明細\n- `not_doc`（寫入「非進貨單據」）：不是進貨單據（商品照片、空白頁或其他文件）\n- `unreadable`（寫入「影像不清」）：是單據，但模糊、嚴重裁切或無法辨識\n\n→ 寫入 `intake`（中文選項）與 `intake_p`（信心度 %）\n→ `not_doc` / `unreadable` 且信心度 ≥ 70%：**退回**，不跑 OCR（Needs OCR? = false）\n→ 其他情況照跑 OCR；若信心度 < 70%，加註「單據類型不確定」並轉**待覆核**\n\n---\n### 問題 2　`has_po_no`（noul 是 / 否機率）\n**單據上是否有以 5100 開頭的 10 碼採購單編號（通常為手寫）？**\n\n→ 寫入 `po_p`（有採購單號的機率 %）\n→ 目前**只記錄**在 OCR_DEMO_RESULTS，不影響分流（PO 格式由 R1 檢查）\n\n---\n⚠️ 呼叫失敗（非 200）時不退回，照跑 OCR，並加註「Decision 呼叫失敗」轉待覆核。\n刪除線（`已刪除`）不是這裡判斷的，由 ③ OCR Agent 逐筆標記。" }),
-  node('說明：資料表欄位對照', 'n8n-nodes-base.stickyNote', 1, { color: 4, width: 700, height: 960, content: "## 📋 資料表欄位對照\nn8n 資料表的欄位名稱只能用英文，對照如下。\n\n### OCR_DEMO_RESULTS（每張單據一筆）\n- `batch_id`：批次編號（B 日期 - 執行編號）\n- `file_name`：檔名\n- `route`：處理結果（自動入庫／待覆核／退回／失敗）\n- `reason`：待覆核、退回或失敗的原因\n- `PO_NO`：採購單編號\n- `total_price`：總價格（含稅）\n- `deleted_items`：被劃掉的品項數\n- `intake`：Decision 判斷的單據類型（進貨單據／非進貨單據／影像不清／未知）\n- `intake_p`：上面判斷的信心度（%）\n- `po_p`：Decision 認為有 5100 採購單號的機率（%）\n\n### OCR_DEMO_ITEMS（每個品項一筆，只寫有跑 OCR 的單據）\n- `batch_id`、`file_name`：同上\n- `PO_NO`：採購單編號\n- `Items`：品項名稱\n- `Total_price`：整張單據的總價格\n- `Deleted`：是否被劃掉（true = 已劃掉）\n\n### OCR_DEMO_REVIEWS（歷史紀錄的處理狀態，一張單據一筆）\n- `result_id`：對應 OCR_DEMO_RESULTS 的 id\n- `review_status`：已處理／未處理（沒有紀錄 = 未處理）\n- `reviewed_at`：標記已處理的時間\n- `review_note`：處理備註\n- `po_fixed`／`total_fixed`：人工修正後的採購單號／總價（空白 = 沒修正；AI 原本讀到的值留在 OCR_DEMO_RESULTS）\n\n---\n註：2026-11-22 以前的舊資料，`route`／`intake` 是英文代碼，`intake_p`／`po_p` 是 0～1 的小數。" }),
-  node('說明：上傳頁面', 'n8n-nodes-base.stickyNote', 1, { color: 5, width: 460, height: 380, content: "## 🌐 上傳頁面（API）\n頁面是獨立的靜態網頁：repo 的 `web/index.html`，部署在 GitHub Pages。這個工作流程只提供 API：\n- 登入檢查：`GET /webhook/ocr-demo`\n- 上傳：`POST /webhook/ocr-demo`（串流：每張一段進度，最後一段是整批結果）\n- 歷史紀錄：`GET /webhook/ocr-demo/history`\n- 標記處理狀態：`POST /webhook/ocr-demo/review`\n\n全部都用 Basic Auth（n8n 憑證「OCR Demo 上傳頁 Basic Auth」）。" }),
+  node('說明：資料表欄位對照', 'n8n-nodes-base.stickyNote', 1, { color: 4, width: 700, height: 960, content: "## 📋 資料表欄位對照\nn8n 資料表的欄位名稱只能用英文，對照如下。\n\n### OCR_DEMO_RESULTS（每張單據一筆）\n- `batch_id`：批次編號（B 日期 - 執行編號）\n- `file_name`：檔名\n- `route`：處理結果（自動入庫／待覆核／退回／失敗；頁面把「自動入庫」顯示為「已存檔」）\n- `reason`：待覆核、退回或失敗的原因\n- `PO_NO`：採購單編號\n- `total_price`：總價格（含稅）\n- `deleted_items`：被劃掉的品項數\n- `intake`：Decision 判斷的單據類型（進貨單據／非進貨單據／影像不清／未知）\n- `intake_p`：上面判斷的信心度（%）\n- `po_p`：Decision 認為有 5100 採購單號的機率（%）\n\n### OCR_DEMO_ITEMS（每個品項一筆，只寫有跑 OCR 的單據）\n- `batch_id`、`file_name`：同上\n- `PO_NO`：採購單編號\n- `Items`：品項名稱\n- `Total_price`：整張單據的總價格\n- `Deleted`：是否被劃掉（true = 已劃掉）\n\n### OCR_DEMO_REVIEWS（歷史紀錄的處理狀態，一張單據一筆）\n- `result_id`：對應 OCR_DEMO_RESULTS 的 id\n- `review_status`：已處理／未處理（沒有紀錄 = 未處理）\n- `reviewed_at`：標記已處理的時間\n- `review_note`：處理備註\n- `po_fixed`／`total_fixed`：人工修正後的採購單號／總價（空白 = 沒修正；AI 原本讀到的值留在 OCR_DEMO_RESULTS）\n\n---\n註：2026-11-22 以前的舊資料，`route`／`intake` 是英文代碼，`intake_p`／`po_p` 是 0～1 的小數。" }),
+  node('說明：上傳頁面', 'n8n-nodes-base.stickyNote', 1, { color: 5, width: 460, height: 420, content: "## 🌐 上傳頁面（API）\n頁面是獨立的靜態網頁：repo 的 `web/index.html`，部署在 GitHub Pages。這個工作流程只提供 API：\n- 登入檢查：`GET /webhook/ocr-demo`\n- 上傳：`POST /webhook/ocr-demo`（串流：每張一段進度，最後一段是整批結果）\n- 歷史紀錄：`GET /webhook/ocr-demo/history`\n- 人工處理（修正、標記已處理）：`POST /webhook/ocr-demo/review`\n" + (WITH_DELETE ? "- 刪除單據：`POST /webhook/ocr-demo/delete`\n" : '') + "\n全部都用 Basic Auth（n8n 憑證「OCR Demo 上傳頁 Basic Auth」）。" }),
 ];
+
+const nodes = allNodes.filter((n) => WITH_DELETE || !DELETE_NODES.includes(n.name));
 
 // 節點位置：同步自 2026-12-12 在 n8n 介面上重新排列後的畫布
 const LAYOUT = {
@@ -289,6 +319,15 @@ const LAYOUT = {
   'Save Review': [448, 896],
   'Respond Review': [672, 896],
   'Respond Bad Review': [448, 1088],
+  'Webhook Delete': [0, 1312],
+  'Valid Delete?': [224, 1312],
+  'Bad Delete': [448, 1440],
+  'Split Delete Ids': [448, 1248],
+  'Get Delete Targets': [672, 1248],
+  'Found Targets': [896, 1248],
+  'Delete Item Rows': [1120, 1120],
+  'Delete Review Row': [1120, 1248],
+  'Delete Result Row': [1120, 1376],
   '說明：Decision 關卡 A 的問題': [-752, -352],
   '說明：資料表欄位對照': [-752, 576],
   '說明：上傳頁面': [528, -736],
@@ -334,9 +373,16 @@ const connections = {
   'Webhook Review': { main: [[L('Valid Review?')]] },
   'Valid Review?': { main: [[L('Save Review')], [L('Respond Bad Review')]] },
   'Save Review': { main: [[L('Respond Review')]] },
+  'Webhook Delete': { main: [[L('Valid Delete?')]] },
+  'Valid Delete?': { main: [[L('Split Delete Ids')], [L('Bad Delete')]] },
+  'Split Delete Ids': { main: [[L('Get Delete Targets')]] },
+  'Get Delete Targets': { main: [[L('Found Targets')]] },
+  'Found Targets': { main: [[L('Delete Item Rows'), L('Delete Review Row'), L('Delete Result Row')]] },
 };
 
 // 畫布群組（n8n 2.28+）：成員要是一段相連、單一入口與出口的節點，且不能含觸發節點。
+if (!WITH_DELETE) for (const k of DELETE_NODES) delete connections[k];
+
 const GROUPS = [
   ['① 接收上傳與拆檔', '一個檔案拆成一筆 → 單批最多 20 張 → 產生 batch_id', ['Split Files', 'Limit 20 Files', 'Batch Info']],
   ['② Decision 關卡 A（Microsoft-Decision-1.1）', '檢查圖片 → 縮圖 → 問決策模型：是不是進貨單據？有沒有 5100 編號？→ 整理成 intake / 機率',
