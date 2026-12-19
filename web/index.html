@@ -263,6 +263,50 @@ tr.r-review { --row-mark: var(--review-bar); } tr.r-reject { --row-mark: var(--r
   .why { min-width: 0; }
   .seg { margin-left: 0; }
 }
+/* 分頁：上傳辨識／歷史紀錄 */
+.tabs { display: flex; gap: 4px; margin: 0 0 12px; border-bottom: 1px solid var(--line); flex: none; }
+.tabs button {
+  display: inline-flex; align-items: center; gap: 8px; margin-bottom: -1px; padding: 10px 14px;
+  border: none; border-bottom: 2px solid transparent; background: transparent; color: var(--muted);
+  font: 500 14px/1 var(--f-ui); cursor: pointer;
+}
+.tabs button:hover { color: var(--fg); }
+.tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px 6px 0 0; }
+.tab-count { font: 500 12px/1 var(--f-mono); color: var(--review); background: var(--review-soft); border-radius: 999px; padding: 3px 7px; }
+
+/* 歷史紀錄 */
+.history { flex: 1; }
+.btn-sm { min-height: 32px; padding: 0 12px; font-size: 13px; }
+.panel-head .btn-sm { margin-left: auto; }
+.h-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.h-tools .seg { margin-left: 0; }
+.h-field { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.h-field select, .h-field input {
+  height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px;
+  background: var(--surface); color: var(--fg); font: 400 13px var(--f-ui);
+}
+.h-field select:focus-visible, .h-field input:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.h-search { margin-left: auto; }
+.h-search input { width: 240px; }
+.h-time { white-space: nowrap; }
+.h-time small { display: block; font-size: 11.5px; color: var(--muted); }
+.rv { font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.rv-todo { color: var(--review); }
+.rv-done { color: var(--ok); }
+.d-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
+.d-list li { padding: 6px 10px; }
+.d-list li + li { border-top: 1px solid var(--line); }
+.d-list li.del { color: var(--muted); }
+.d-list li.del .strike { text-decoration: line-through; }
+.review-box { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.review-box .d-sec { margin: 0; }
+.rv-state { margin: 0; font-size: 13px; }
+.review-box textarea {
+  min-height: 60px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; resize: vertical;
+  background: var(--surface); color: var(--fg); font: 400 13px/1.5 var(--f-ui);
+}
+.review-box textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .progress span, .btn, .drop { transition: none; } .progress.is-working { animation: none; } }
 </style>
 </head>
@@ -295,7 +339,11 @@ tr.r-review { --row-mark: var(--review-bar); } tr.r-reject { --row-mark: var(--r
 </main>
 
 <main class="page" id="appPage">
-  <div class="work">
+  <nav class="tabs" role="tablist" aria-label="功能">
+    <button type="button" role="tab" id="tabUpload" aria-selected="true" aria-controls="viewUpload">上傳辨識</button>
+    <button type="button" role="tab" id="tabHistory" aria-selected="false" aria-controls="viewHistory">歷史紀錄<b class="tab-count" id="histCount" title="待處理的單據" hidden></b></button>
+  </nav>
+  <div class="work" id="viewUpload" role="tabpanel" aria-labelledby="tabUpload">
     <section class="panel" aria-labelledby="up-title">
       <div class="panel-head"><h2 id="up-title">新批次</h2></div>
       <div class="panel-body">
@@ -354,6 +402,46 @@ tr.r-review { --row-mark: var(--review-bar); } tr.r-reject { --row-mark: var(--r
       <p class="note" id="note">目前顯示範例資料，檔名和單號都是虛構的。上傳你的檔案後會換成實際結果。</p>
     </section>
   </div>
+
+  <section class="panel history" id="viewHistory" role="tabpanel" aria-labelledby="tabHistory" hidden>
+    <div class="panel-head">
+      <h2>歷史紀錄</h2>
+      <span class="badge-sample" id="hSampleTag" hidden>範例</span>
+      <span class="res-meta" id="hMeta"></span>
+      <button class="btn btn-secondary btn-sm" id="hReload" type="button">重新整理</button>
+    </div>
+    <div class="h-tools">
+      <div class="seg" role="group" aria-label="篩選" id="hSeg">
+        <button type="button" data-f="all" aria-pressed="true">全部<b id="hnAll"></b></button>
+        <button type="button" data-f="todo" aria-pressed="false">待處理<b id="hnTodo"></b></button>
+        <button type="button" data-f="done" aria-pressed="false">已處理<b id="hnDone"></b></button>
+        <button type="button" data-f="ok" aria-pressed="false">已入庫<b id="hnOk"></b></button>
+      </div>
+      <label class="h-field">期間
+        <select id="hRange">
+          <option value="all">全部</option>
+          <option value="1">今天</option>
+          <option value="7">近 7 天</option>
+          <option value="30">近 30 天</option>
+        </select>
+      </label>
+      <label class="h-field h-search"><span class="sr">搜尋</span><input id="hQuery" type="search" placeholder="搜尋採購單號、檔名或批次" autocomplete="off"></label>
+    </div>
+    <div class="split" id="hSplit">
+      <div class="list">
+        <div class="table-wrap" id="hTableWrap" hidden>
+          <table class="res-table">
+            <thead>
+              <tr><th>上傳時間</th><th>狀態</th><th>檔名</th><th>採購單號</th><th class="num">總價</th><th>處理</th></tr>
+            </thead>
+            <tbody id="hRows"></tbody>
+          </table>
+        </div>
+        <p class="empty" id="hEmpty">讀取中…</p>
+      </div>
+      <aside class="detail" id="hDetail" aria-label="單據明細" hidden></aside>
+    </div>
+  </section>
 </main>
 
 <script>
@@ -590,10 +678,10 @@ tr.r-review { --row-mark: var(--review-bar); } tr.r-reject { --row-mark: var(--r
     else { $('detail').hidden = true; $('split').classList.remove('has-detail'); }
   }
 
-  document.querySelector('.seg').addEventListener('click', function (e) {
+  document.querySelector('#results .seg').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b || !current) return;
     filter = b.dataset.f;
-    document.querySelectorAll('.seg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    document.querySelectorAll('#results .seg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
     render(current, current._sample);
   });
 
@@ -735,6 +823,7 @@ tr.r-review { --row-mark: var(--review-bar); } tr.r-reject { --row-mark: var(--r
         render({ batch_id: data.batch_id, seconds: data.seconds, files: files }, false);
         picked = []; drawFiles();
         setStatus('辨識完成。點表格中的單據可查看明細。');
+        hStale = true; loadHistory(); // 更新「歷史紀錄」分頁上的待處理數
       }
       go.disabled = !picked.length;
       go.textContent = picked.length ? '開始辨識 ' + picked.length + ' 張' : '開始辨識';
@@ -755,6 +844,245 @@ tr.r-review { --row-mark: var(--review-bar); } tr.r-reject { --row-mark: var(--r
     });
   });
 
+  // ── 歷史紀錄：GET /history 一次讀出結果、品項、處理狀態三張表，在頁面這裡對應起來 ──
+  var HISTORY_API = API + '/history', REVIEW_API = API + '/review';
+  // 2026-11-22 以前的舊資料：route／intake 是英文代碼，機率是 0～1 的小數
+  var LEGACY_ROUTE = { auto: '自動入庫', review: '待覆核', rejected: '退回', failed: '失敗' };
+  var LEGACY_INTAKE = { ok: '進貨單據', not_doc: '非進貨單據', unreadable: '影像不清' };
+  var H = null, hFilter = 'all', hSelected = null, hLoading = false, hStale = false;
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtTime(iso, full) {
+    var d = new Date(iso);
+    if (!iso || isNaN(d.getTime())) return '—';
+    var s = pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    return full ? d.getFullYear() + '/' + s : s;
+  }
+  function pctVal(v, legacy) {
+    if (v == null || v === '') return null;
+    v = Number(v);
+    if (!isFinite(v)) return null;
+    return legacy ? Math.round(v * 1000) / 10 : v;
+  }
+  function normResult(r) {
+    var legacy = !!LEGACY_ROUTE[r.route];
+    return Object.assign({}, r, {
+      id: Number(r.id),
+      route: LEGACY_ROUTE[r.route] || r.route || '失敗',
+      intake: LEGACY_INTAKE[r.intake] || r.intake || '',
+      intake_p: pctVal(r.intake_p, legacy), po_p: pctVal(r.po_p, legacy)
+    });
+  }
+  function setHistory(data) {
+    var items = {}, reviews = {};
+    // API 的品項是新的在前，倒回寫入順序（範例資料本來就是正序）
+    var list = data._sample ? (data.items || []) : (data.items || []).slice().reverse();
+    list.forEach(function (it) { var k = it.batch_id + '\n' + it.file_name; (items[k] = items[k] || []).push(it); });
+    (data.reviews || []).forEach(function (v) { reviews[Number(v.result_id)] = v; });
+    H = {
+      results: (data.results || []).map(normResult).sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); }),
+      items: items, reviews: reviews, sample: !!data._sample, loadedAt: new Date().toISOString()
+    };
+  }
+  function isDone(r) { var v = H.reviews[r.id]; return !!v && v.review_status === '已處理'; }
+  function isTodo(r) { return r.route !== '自動入庫' && !isDone(r); }
+
+  // 範例資料（網址加 ?demo 時）：沿用上傳頁的範例單據
+  function sampleHistory() {
+    var now = Date.now(), results = [], items = [];
+    SAMPLE.files.forEach(function (f, i) {
+      var batch = i < 6 ? 'B20261202-1801' : 'B20261128-1790';
+      var t = new Date(now - (i < 6 ? 2 : 96) * 3600e3 - i * 60e3).toISOString();
+      results.push({ id: 200 - i, createdAt: t, batch_id: batch, file_name: f.file_name, PO_NO: f.PO_NO, route: f.route, reason: f.reason,
+        intake: f.intake || '', intake_p: f.intake_p, po_p: f.po_p, total_price: f.total_price, deleted_items: f.deleted_items });
+      (f.items || []).forEach(function (it) { items.push({ batch_id: batch, file_name: f.file_name, Items: it['項目'], Deleted: it['已刪除'] === true }); });
+    });
+    return { _sample: true, results: results, items: items,
+      reviews: [{ result_id: 194, review_status: '已處理', reviewed_at: new Date(now - 3600e3).toISOString(), review_note: '已和供應商確認採購單號為 5100012006' }] };
+  }
+
+  function hBase() {
+    var range = $('hRange').value, q = $('hQuery').value.trim().toLowerCase(), from = 0;
+    if (range !== 'all') { var d = new Date(); d.setHours(0, 0, 0, 0); from = d.getTime() - (Number(range) - 1) * 864e5; }
+    return H.results.filter(function (r) {
+      if (from && new Date(r.createdAt).getTime() < from) return false;
+      if (!q) return true;
+      return [r.PO_NO, r.file_name, r.batch_id].some(function (s) { return String(s || '').toLowerCase().indexOf(q) !== -1; });
+    });
+  }
+
+  function hRowHtml(r) {
+    var m = META[r.route] || META['失敗'];
+    var rv = r.route === '自動入庫' ? '<span class="dim">—</span>'
+      : isDone(r) ? '<span class="rv rv-done">已處理</span>' : '<span class="rv rv-todo">未處理</span>';
+    return '<tr class="' + (isTodo(r) ? 'needs ' + m.row : '') + '" data-id="' + r.id + '" tabindex="0" aria-selected="' + (r.id === hSelected) + '">' +
+      '<td class="h-time mono">' + esc(fmtTime(r.createdAt)) + '<small>' + esc(r.batch_id) + '</small></td>' +
+      '<td class="c-status"><span class="pill ' + m.pill + '">' + esc(r.route) + '</span></td>' +
+      '<td class="c-file" title="' + esc(r.file_name) + '"><span class="file">' + esc(r.file_name) + '</span></td>' +
+      '<td class="c-po mono">' + (r.PO_NO ? esc(r.PO_NO) : '<span class="dim">—</span>') + '</td>' +
+      '<td class="c-total num mono">' + (money(r.total_price) || '<span class="dim">—</span>') + '</td>' +
+      '<td>' + rv + '</td></tr>';
+  }
+
+  function hDetailHtml(r) {
+    var m = META[r.route] || META['失敗'];
+    var ok = r.route === '自動入庫';
+    var h = '<div class="d-head"><h3>' + esc(r.file_name) + '</h3><span class="pill ' + m.pill + '">' + esc(r.route) + '</span></div>';
+    if (!ok) {
+      var cls = r.route === '退回' ? ' is-reject' : r.route === '失敗' ? ' is-fail' : '';
+      h += '<div class="d-alert' + cls + '"><b>' + esc(r.reason || '需要確認') + '</b>' + esc(hintFor(String(r.reason || '')) || '請檢查這張單據。') + '</div>';
+    }
+    h += '<dl class="d-fields">' +
+      '<div><dt>上傳時間</dt><dd>' + esc(fmtTime(r.createdAt, true)) + '</dd></div>' +
+      '<div><dt>批次</dt><dd>' + esc(r.batch_id || '—') + '</dd></div>' +
+      '<div><dt>採購單號</dt><dd>' + (r.PO_NO ? esc(r.PO_NO) : '—') + '</dd></div>' +
+      '<div><dt>總價格</dt><dd>' + (money(r.total_price) || '—') + '</dd></div></dl>';
+
+    var items = H.items[r.batch_id + '\n' + r.file_name] || [];
+    if (items.length) {
+      var delN = items.filter(function (it) { return it.Deleted === true; }).length;
+      h += '<div><p class="d-sec">品項（' + items.length + ' 筆' + (delN ? '，刪除 ' + delN + ' 筆' : '') + '）</p><ul class="d-list">' +
+        items.map(function (it) {
+          var del = it.Deleted === true;
+          return '<li class="' + (del ? 'del' : '') + '"><span class="strike">' + esc(it.Items || '—') + '</span>' + (del ? '<span class="tag-del">已刪除</span>' : '') + '</li>';
+        }).join('') + '</ul></div>';
+    }
+    if (ok || r.route === '待覆核') h += '<p class="d-noimg">歷史紀錄沒有保存原圖、單價與數量，要核對金額請對照紙本單據。</p>';
+
+    if (r.intake) {
+      h += '<div><p class="d-sec">系統初判</p><dl class="d-check">' +
+        '<dt>單據類型</dt><dd>' + esc(r.intake) + (r.intake_p != null ? '　' + esc(r.intake_p) + '%' : '') + '</dd>' +
+        '<dt>有 5100 採購單號的機率</dt><dd>' + (r.po_p != null ? esc(r.po_p) + '%' : '—') + '</dd></dl></div>';
+    }
+
+    if (!ok) {
+      var v = H.reviews[r.id] || {}, done = v.review_status === '已處理';
+      h += '<div class="review-box"><p class="d-sec">處理狀態</p>' +
+        '<p class="rv-state">' + (done
+          ? '<span class="rv rv-done">已處理</span>' + (v.reviewed_at ? '<span class="dim">　' + esc(fmtTime(v.reviewed_at, true)) + '</span>' : '')
+          : '<span class="rv rv-todo">未處理</span>') + '</p>' +
+        '<label class="field">備註<textarea id="rvNote" maxlength="200" rows="2" placeholder="例如：已請供應商補上採購單號">' + esc(v.review_note || '') + '</textarea></label>' +
+        '<button class="btn ' + (done ? 'btn-secondary' : 'btn-primary') + '" id="rvGo" type="button" data-status="' + (done ? '未處理' : '已處理') + '">' + (done ? '改回未處理' : '標記為已處理') + '</button>' +
+        '<p class="status" id="rvMsg" aria-live="polite"></p></div>';
+    }
+    return h;
+  }
+
+  function hSelect(id, scroll) {
+    var r = H && H.results.filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    hSelected = id;
+    document.querySelectorAll('#hRows tr').forEach(function (tr) { tr.setAttribute('aria-selected', String(Number(tr.dataset.id) === id)); });
+    $('hDetail').innerHTML = hDetailHtml(r);
+    $('hDetail').hidden = false;
+    $('hSplit').classList.add('has-detail');
+    if (scroll && !WIDE.matches) $('hDetail').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+
+  function renderHistory() {
+    if (!H) return;
+    var base = hBase(), cnt = { all: base.length, todo: 0, done: 0, ok: 0 };
+    base.forEach(function (r) { if (r.route === '自動入庫') cnt.ok++; else if (isDone(r)) cnt.done++; else cnt.todo++; });
+    $('hnAll').textContent = cnt.all; $('hnTodo').textContent = cnt.todo; $('hnDone').textContent = cnt.done; $('hnOk').textContent = cnt.ok;
+    var todoAll = H.results.filter(isTodo).length;
+    $('histCount').textContent = todoAll; $('histCount').hidden = !todoAll;
+    $('hSampleTag').hidden = !H.sample;
+    $('hMeta').textContent = '共 ' + H.results.length + ' 張 · 更新於 ' + fmtTime(H.loadedAt).slice(6);
+
+    var shown = base.filter(function (r) {
+      return hFilter === 'all' || (hFilter === 'todo' ? isTodo(r) : hFilter === 'done' ? isDone(r) : r.route === '自動入庫');
+    });
+    $('hRows').innerHTML = shown.map(hRowHtml).join('');
+    $('hTableWrap').hidden = !shown.length;
+    $('hEmpty').textContent = H.results.length ? '沒有符合條件的單據。' : '還沒有任何紀錄。上傳的單據辨識完成後會出現在這裡。';
+    $('hEmpty').hidden = shown.length > 0;
+    if (!shown.some(function (r) { return r.id === hSelected; })) hSelected = shown.length ? shown[0].id : null;
+    if (hSelected != null) hSelect(hSelected, false);
+    else { $('hDetail').hidden = true; $('hSplit').classList.remove('has-detail'); }
+  }
+
+  function authError() { var e = new Error('登入已失效'); e.auth = true; return e; }
+  function loadHistory() {
+    if (hLoading) return;
+    if (!ENDPOINT) { setHistory(sampleHistory()); renderHistory(); return; }
+    hLoading = true; hStale = false;
+    $('hMeta').textContent = '讀取中…'; $('hReload').disabled = true;
+    fetch(HISTORY_API, { headers: { Authorization: AUTH } }).then(function (r) {
+      if (r.status === 401) throw authError();
+      if (!r.ok) throw new Error('伺服器回應 ' + r.status);
+      return r.json();
+    }).then(function (data) {
+      setHistory(data); renderHistory();
+    }).catch(function (err) {
+      if (err.auth) { saveAuth(''); showLogin('登入已失效，請重新登入。'); return; }
+      var why = err instanceof TypeError ? '連不到辨識服務' : err.message;
+      if (H) { renderHistory(); $('hMeta').textContent = '重新整理失敗（' + why + '），目前顯示的是上次讀取的資料。'; return; }
+      $('hMeta').textContent = '';
+      $('hEmpty').textContent = '讀取歷史紀錄失敗（' + why + '）。請稍後按「重新整理」再試一次。';
+      $('hEmpty').hidden = false;
+    }).then(function () { hLoading = false; $('hReload').disabled = false; });
+  }
+
+  // 標記已處理／改回未處理
+  $('hDetail').addEventListener('click', function (e) {
+    var b = e.target.closest('#rvGo');
+    if (!b || !H || hSelected == null) return;
+    var id = hSelected, status = b.dataset.status, note = $('rvNote').value.trim().slice(0, 200);
+    var name = (H.results.filter(function (x) { return x.id === id; })[0] || {}).file_name || '';
+    b.disabled = true; $('rvMsg').classList.remove('is-error'); $('rvMsg').textContent = '儲存中…';
+    var job = ENDPOINT
+      ? fetch(REVIEW_API, {
+          method: 'POST',
+          headers: { Authorization: AUTH, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: id, status: status, note: note })
+        }).then(function (r) {
+          if (r.status === 401) throw authError();
+          if (!r.ok) throw new Error('伺服器回應 ' + r.status);
+          return r.json();
+        })
+      : new Promise(function (res) { setTimeout(res, 300); });
+    job.then(function () {
+      H.reviews[id] = { result_id: id, review_status: status, reviewed_at: status === '已處理' ? new Date().toISOString() : null, review_note: note };
+      renderHistory();
+      $('hMeta').textContent += ' · 「' + name + '」已' + (status === '已處理' ? '標記為已處理' : '改回未處理');
+    }).catch(function (err) {
+      if (err.auth) { saveAuth(''); showLogin('登入已失效，請重新登入。'); return; }
+      b.disabled = false;
+      $('rvMsg').classList.add('is-error');
+      $('rvMsg').textContent = '儲存失敗（' + (err instanceof TypeError ? '連不到辨識服務' : err.message) + '），請再試一次。';
+    });
+  });
+
+  $('hRows').addEventListener('click', function (e) {
+    var tr = e.target.closest('tr[data-id]'); if (tr) hSelect(Number(tr.dataset.id), true);
+  });
+  $('hRows').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var tr = e.target.closest('tr[data-id]'); if (!tr) return;
+    e.preventDefault(); hSelect(Number(tr.dataset.id), true);
+  });
+  $('hSeg').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    hFilter = b.dataset.f;
+    document.querySelectorAll('#hSeg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    renderHistory();
+  });
+  $('hRange').addEventListener('change', renderHistory);
+  $('hQuery').addEventListener('input', renderHistory);
+  $('hReload').addEventListener('click', loadHistory);
+
+  // ── 分頁 ──（網址 #history 直接開歷史紀錄）
+  function showTab(name) {
+    var hist = name === 'history';
+    $('viewUpload').hidden = hist; $('viewHistory').hidden = !hist;
+    $('tabUpload').setAttribute('aria-selected', String(!hist));
+    $('tabHistory').setAttribute('aria-selected', String(hist));
+    try { window.history.replaceState(null, '', location.pathname + location.search + (hist ? '#history' : '')); } catch (e) {}
+    if (hist && (!H || hStale)) loadHistory();
+  }
+  $('tabUpload').addEventListener('click', function () { showTab('upload'); });
+  $('tabHistory').addEventListener('click', function () { showTab('history'); });
+
   // ── 登入 ──
   function showLogin(msg) {
     $('appPage').hidden = true; $('barUser').hidden = true; $('loginPage').hidden = false;
@@ -766,6 +1094,8 @@ tr.r-review { --row-mark: var(--review-bar); } tr.r-reject { --row-mark: var(--r
     $('loginPage').hidden = true; $('appPage').hidden = false;
     $('barUser').hidden = !ENDPOINT;
     $('whoami').textContent = savedUser();
+    showTab(location.hash === '#history' ? 'history' : 'upload');
+    if (!H) loadHistory(); // 先讀一次，分頁上才有待處理數
   }
   $('loginForm').addEventListener('submit', function (ev) {
     ev.preventDefault();
@@ -782,7 +1112,10 @@ tr.r-review { --row-mark: var(--review-bar); } tr.r-reject { --row-mark: var(--r
       $('lgMsg').textContent = '連不到辨識服務，請稍後再試。';
     }).then(function () { btn.disabled = false; btn.textContent = '登入'; });
   });
-  $('logout').addEventListener('click', function () { saveAuth(''); showLogin(''); });
+  $('logout').addEventListener('click', function () {
+    saveAuth(''); H = null; hSelected = null; $('histCount').hidden = true;
+    showLogin('');
+  });
 
   if (ENDPOINT) renderEmpty(); else render(SAMPLE, true);
   if (ENDPOINT && !AUTH) showLogin(''); else showApp();

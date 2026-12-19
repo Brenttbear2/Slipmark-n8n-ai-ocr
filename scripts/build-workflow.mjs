@@ -45,11 +45,19 @@ const tableInsert = (tableId, map, schema) => ({
   columns: { mappingMode: 'defineBelow', value: map, matchingColumns: [], schema, attemptToConvertTypes: false, convertFieldsToString: false },
   options: {},
 });
+const tableGet = (tableId) => ({
+  resource: 'row', operation: 'get', dataTableId: { __rl: true, value: tableId, mode: 'id' },
+  returnAll: true, orderBy: true, orderByColumn: 'createdAt', orderByDirection: 'DESC',
+});
+const RESULTS_TABLE = 'u0vMZI8Uw4bpjnyZ'; // OCR_DEMO_RESULTS
+const ITEMS_TABLE = 'CfonWvfPsTnutI6Z'; // OCR_DEMO_ITEMS
+const REVIEWS_TABLE = 'aHXVzQcl5QMQ3U7w'; // OCR_DEMO_REVIEWS
 
 const G = "$('Read Gate A').first().json";
 const OCR = "$('OCR Agent').first().json.output";
 const BATCH = "$('Batch Info').first().json";
-const PO = `String((${OCR} ?? {})['採購單編號'] ?? '').trim()`;
+// 全形數字轉半形，並去掉空格、連字號等非數字字元
+const PO = `String((${OCR} ?? {})['採購單編號'] ?? '').normalize('NFKC').replace(/\\D/g, '')`;
 const TOTAL = `(Number((${OCR} ?? {})['總價格']) || 0)`;
 const TAX = `(Number((${OCR} ?? {})['稅金']) || 0)`;
 const OCR_OK = `Array.isArray((${OCR} ?? {})['品項名稱'])`;
@@ -86,7 +94,8 @@ const nodes = [
     { onError: 'continueRegularOutput', notes: 'Reads image size. A corrupt file continues with an error field → Skip Result marks it 失敗.' }),
   from(m1, 'Normalize For Decision', { onError: 'continueRegularOutput' }),
   from(m1, 'Decision Image Base64', { onError: 'continueRegularOutput' }),
-  from(m1, 'Gate A Decision'),
+  // OpenRouter 的 Decisions API 已有正式版 v1，舊的 alpha 網址之後可能停用
+  (() => { const n = from(m1, 'Gate A Decision'); n.parameters.url = 'https://openrouter.ai/api/v1/decisions'; return n; })(),
   from(m1, 'Merge Gate A'),
   node('Read Gate A', 'n8n-nodes-base.set', 3.4, set([
     ['batch_id', 'string', "={{ $('Loop Over Files').item.json.batch_id }}"],
@@ -109,7 +118,9 @@ const nodes = [
   // ── 每張：OCR 與規則 ──
   // 上傳 Webhook 是串流模式，Agent 預設會把輸出改送到串流、不交給 Output Parser，所以要關掉。
   (() => { const n = from(m1, 'OCR Agent'); n.parameters.options = { ...n.parameters.options, enableStreaming: false }; return n; })(),
-  from(m1, 'OCR Model'),
+  // Helium + minimal：12 張樣本實測，準確度和 Hydrogen + low 相同，速度快約 58%、成本少約 37%。
+  // Helium 會忽略 temperature / topP，所以不設。
+  (() => { const n = from(m1, 'OCR Model'); n.parameters = { model: 'google/gemini-helium', options: { reasoningEffort: 'minimal' } }; return n; })(),
   from(m1, 'OCR Output Parser'),
   from(m1, 'OCR Fix Model'),
   node('Split OCR Items', 'n8n-nodes-base.splitOut', 1, { fieldToSplitOut: 'output.品項名稱', include: 'noOtherFields', options: {} },
@@ -124,7 +135,7 @@ const nodes = [
   ])),
   node('Real Items Only', 'n8n-nodes-base.filter', 2.2, boolIf('$json.item_n === 1')),
   node('Write Item Rows', 'n8n-nodes-base.dataTable', 1.1, tableInsert('CfonWvfPsTnutI6Z', {
-    PO_NO: `={{ Number(String((${OCR} ?? {})['採購單編號'] ?? '').trim()) || null }}`,
+    PO_NO: `={{ Number(${PO}) || null }}`,
     Total_price: `={{ Number((${OCR} ?? {})['總價格']) || 0 }}`,
     Items: '={{ $json.item_name }}', Deleted: '={{ $json.deleted }}',
     batch_id: `={{ ${G}.batch_id }}`, file_name: `={{ ${G}.file_name }}`,
@@ -172,24 +183,109 @@ const nodes = [
     responseBody: `={{ { type: 'result', batch_id: ${BATCH}.batch_id, seconds: Math.round(($now.toMillis() - ${BATCH}.started_at) / 1000), files: $json.files } }}`,
     options: { enableStreaming: true },
   }, { notes: '串流回傳最後一段 { type: result, batch_id, seconds, files[] } 給上傳頁面' }),
+  // ── 歷史紀錄：一次讀出三張表，由頁面自己依 batch_id + file_name、result_id 對應 ──
+  node('Webhook History', 'n8n-nodes-base.webhook', 2.2, { httpMethod: 'GET', path: 'ocr-demo/history', authentication: 'basicAuth', responseMode: 'responseNode', options: {} },
+    { ...BASIC_AUTH, webhookId: hid('webhook:history'), notes: '歷史紀錄分頁：GET /webhook/ocr-demo/history，回傳 { results, items, reviews }' }),
+  node('Get Results', 'n8n-nodes-base.dataTable', 1.1, tableGet(RESULTS_TABLE), { alwaysOutputData: true, notes: '所有單據結果，新的在前' }),
+  node('Aggregate History', 'n8n-nodes-base.aggregate', 1, { aggregate: 'aggregateAllItemData', destinationFieldName: 'results', options: {} }),
+  node('Get Items', 'n8n-nodes-base.dataTable', 1.1, tableGet(ITEMS_TABLE), { alwaysOutputData: true }),
+  node('Aggregate Items', 'n8n-nodes-base.aggregate', 1, {
+    aggregate: 'aggregateAllItemData', destinationFieldName: 'items', include: 'specifiedFields', fieldsToInclude: 'batch_id,file_name,Items,Deleted', options: {},
+  }),
+  node('Get Reviews', 'n8n-nodes-base.dataTable', 1.1, tableGet(REVIEWS_TABLE), { alwaysOutputData: true }),
+  node('Aggregate Reviews', 'n8n-nodes-base.aggregate', 1, {
+    aggregate: 'aggregateAllItemData', destinationFieldName: 'reviews', include: 'specifiedFields', fieldsToInclude: 'result_id,review_status,reviewed_at,review_note', options: {},
+  }),
+  node('Respond History', 'n8n-nodes-base.respondToWebhook', 1.5, {
+    respondWith: 'json',
+    // 資料表是空的時，Get 節點會輸出一筆空資料（alwaysOutputData），這裡濾掉
+    responseBody: "={{ { results: $('Aggregate History').first().json.results.filter(r => r.id), items: $('Aggregate Items').first().json.items.filter(i => i.batch_id), reviews: $json.reviews.filter(v => v.result_id) } }}",
+    options: {},
+  }),
+  // ── 標記處理狀態：寫進 OCR_DEMO_REVIEWS（一張單據一筆，已有就更新）──
+  node('Webhook Review', 'n8n-nodes-base.webhook', 2.2, { httpMethod: 'POST', path: 'ocr-demo/review', authentication: 'basicAuth', responseMode: 'responseNode', options: {} },
+    { ...BASIC_AUTH, webhookId: hid('webhook:review'), notes: '歷史紀錄的「標記已處理」：POST /webhook/ocr-demo/review，JSON { id, status: 已處理|未處理, note }' }),
+  node('Valid Review?', 'n8n-nodes-base.if', 2.4, boolIf("Number.isInteger(Number($json.body?.id)) && Number($json.body?.id) > 0 && ['已處理', '未處理'].includes($json.body?.status)"),
+    { notes: 'id 必須是正整數，status 只接受「已處理」或「未處理」' }),
+  node('Save Review', 'n8n-nodes-base.dataTable', 1.1, {
+    resource: 'row', operation: 'upsert', dataTableId: { __rl: true, value: REVIEWS_TABLE, mode: 'id' },
+    matchType: 'allConditions',
+    filters: { conditions: [{ keyName: 'result_id', condition: 'eq', keyValue: '={{ Number($json.body.id) }}' }] },
+    columns: {
+      mappingMode: 'defineBelow',
+      value: {
+        result_id: '={{ Number($json.body.id) }}',
+        review_status: '={{ $json.body.status }}',
+        reviewed_at: "={{ $json.body.status === '已處理' ? $now.toISO() : null }}",
+        review_note: "={{ String($json.body.note ?? '').trim().slice(0, 200) }}",
+      },
+      matchingColumns: [], schema: [col('result_id', 'number'), col('review_status', 'string'), col('reviewed_at', 'dateTime'), col('review_note', 'string')],
+      attemptToConvertTypes: false, convertFieldsToString: false,
+    },
+    options: {},
+  }, { notes: '同一張單據（result_id）已經有紀錄就更新，沒有就新增' }),
+  node('Respond Review', 'n8n-nodes-base.respondToWebhook', 1.5, {
+    respondWith: 'json',
+    responseBody: "={{ { ok: true, result_id: $json.result_id, review_status: $json.review_status, reviewed_at: $json.reviewed_at, review_note: $json.review_note } }}",
+    options: {},
+  }),
+  node('Respond Bad Review', 'n8n-nodes-base.respondToWebhook', 1.5, {
+    respondWith: 'json', responseBody: '{ "ok": false, "error": "參數錯誤" }', options: { responseCode: 400 },
+  }),
   // ── 說明 ──
-  node('說明：Decision 關卡 A 的問題', 'n8n-nodes-base.stickyNote', 1, { color: 6, width: 700, height: 900, content: "## 🧭 Decision 關卡 A（Microsoft-Decision-1.1）\n節點：**Gate A Decision**（HTTP `POST /api/alpha/decisions`）\n輸入：Normalize For Decision 縮到最長邊 1568 px 的 JPEG\n只判斷「這張要不要跑 OCR」，**不擷取任何欄位**。\n\n---\n### 問題 1　`intake`（choice 單選）\n**這張圖片能否進行進貨單據辨識？**\n- `ok`（寫入「進貨單據」）：供應商的進貨單據（送貨單、出貨單、交貨單、銷貨單、估價單、發票等），有品項明細\n- `not_doc`（寫入「非進貨單據」）：不是進貨單據（商品照片、空白頁或其他文件）\n- `unreadable`（寫入「影像不清」）：是單據，但模糊、嚴重裁切或無法辨識\n\n→ 寫入 `intake`（中文選項）與 `intake_p`（信心度 %）\n→ `not_doc` / `unreadable` 且信心度 ≥ 70%：**退回**，不跑 OCR（Needs OCR? = false）\n→ 其他情況照跑 OCR；若信心度 < 70%，加註「單據類型不確定」並轉**待覆核**\n\n---\n### 問題 2　`has_po_no`（noul 是 / 否機率）\n**單據上是否有以 5100 開頭的 10 碼採購單編號（通常為手寫）？**\n\n→ 寫入 `po_p`（有採購單號的機率 %）\n→ 目前**只記錄**在 OCR_DEMO_RESULTS，不影響分流（PO 格式由 R1 檢查）\n\n---\n⚠️ 呼叫失敗（非 200）時不退回，照跑 OCR，並加註「Decision 呼叫失敗」轉待覆核。\n刪除線（`已刪除`）不是這裡判斷的，由 ③ OCR Agent 逐筆標記。" }),
-  node('說明：資料表欄位對照', 'n8n-nodes-base.stickyNote', 1, { color: 4, width: 700, height: 780, content: "## 📋 資料表欄位對照\nn8n 資料表的欄位名稱只能用英文，對照如下。\n\n### OCR_DEMO_RESULTS（每張單據一筆）\n- `batch_id`：批次編號（B 日期 - 執行編號）\n- `file_name`：檔名\n- `route`：處理結果（自動入庫／待覆核／退回／失敗）\n- `reason`：待覆核、退回或失敗的原因\n- `PO_NO`：採購單編號\n- `total_price`：總價格（含稅）\n- `deleted_items`：被劃掉的品項數\n- `intake`：Decision 判斷的單據類型（進貨單據／非進貨單據／影像不清／未知）\n- `intake_p`：上面判斷的信心度（%）\n- `po_p`：Decision 認為有 5100 採購單號的機率（%）\n\n### OCR_DEMO_ITEMS（每個品項一筆，只寫有跑 OCR 的單據）\n- `batch_id`、`file_name`：同上\n- `PO_NO`：採購單編號\n- `Items`：品項名稱\n- `Total_price`：整張單據的總價格\n- `Deleted`：是否被劃掉（true = 已劃掉）\n\n---\n註：2026-11-22 以前的舊資料，`route`／`intake` 是英文代碼，`intake_p`／`po_p` 是 0～1 的小數。" }),
-  node('說明：上傳頁面', 'n8n-nodes-base.stickyNote', 1, { color: 5, width: 460, height: 300, content: "## 🌐 上傳頁面（API）\n頁面是獨立的靜態網頁：repo 的 `web/index.html`，部署在 GitHub Pages。這個工作流程只提供 API：\n- 登入檢查：`GET /webhook/ocr-demo`\n- 上傳：`POST /webhook/ocr-demo`（串流：每張一段進度，最後一段是整批結果）\n\n兩者都用 Basic Auth（n8n 憑證「OCR Demo 上傳頁 Basic Auth」）。" }),
+  node('說明：Decision 關卡 A 的問題', 'n8n-nodes-base.stickyNote', 1, { color: 6, width: 700, height: 900, content: "## 🧭 Decision 關卡 A（Microsoft-Decision-1.1）\n節點：**Gate A Decision**（HTTP `POST /api/v1/decisions`）\n輸入：Normalize For Decision 縮到最長邊 1568 px 的 JPEG\n只判斷「這張要不要跑 OCR」，**不擷取任何欄位**。\n\n---\n### 問題 1　`intake`（choice 單選）\n**這張圖片能否進行進貨單據辨識？**\n- `ok`（寫入「進貨單據」）：供應商的進貨單據（送貨單、出貨單、交貨單、銷貨單、估價單、發票等），有品項明細\n- `not_doc`（寫入「非進貨單據」）：不是進貨單據（商品照片、空白頁或其他文件）\n- `unreadable`（寫入「影像不清」）：是單據，但模糊、嚴重裁切或無法辨識\n\n→ 寫入 `intake`（中文選項）與 `intake_p`（信心度 %）\n→ `not_doc` / `unreadable` 且信心度 ≥ 70%：**退回**，不跑 OCR（Needs OCR? = false）\n→ 其他情況照跑 OCR；若信心度 < 70%，加註「單據類型不確定」並轉**待覆核**\n\n---\n### 問題 2　`has_po_no`（noul 是 / 否機率）\n**單據上是否有以 5100 開頭的 10 碼採購單編號（通常為手寫）？**\n\n→ 寫入 `po_p`（有採購單號的機率 %）\n→ 目前**只記錄**在 OCR_DEMO_RESULTS，不影響分流（PO 格式由 R1 檢查）\n\n---\n⚠️ 呼叫失敗（非 200）時不退回，照跑 OCR，並加註「Decision 呼叫失敗」轉待覆核。\n刪除線（`已刪除`）不是這裡判斷的，由 ③ OCR Agent 逐筆標記。" }),
+  node('說明：資料表欄位對照', 'n8n-nodes-base.stickyNote', 1, { color: 4, width: 700, height: 960, content: "## 📋 資料表欄位對照\nn8n 資料表的欄位名稱只能用英文，對照如下。\n\n### OCR_DEMO_RESULTS（每張單據一筆）\n- `batch_id`：批次編號（B 日期 - 執行編號）\n- `file_name`：檔名\n- `route`：處理結果（自動入庫／待覆核／退回／失敗）\n- `reason`：待覆核、退回或失敗的原因\n- `PO_NO`：採購單編號\n- `total_price`：總價格（含稅）\n- `deleted_items`：被劃掉的品項數\n- `intake`：Decision 判斷的單據類型（進貨單據／非進貨單據／影像不清／未知）\n- `intake_p`：上面判斷的信心度（%）\n- `po_p`：Decision 認為有 5100 採購單號的機率（%）\n\n### OCR_DEMO_ITEMS（每個品項一筆，只寫有跑 OCR 的單據）\n- `batch_id`、`file_name`：同上\n- `PO_NO`：採購單編號\n- `Items`：品項名稱\n- `Total_price`：整張單據的總價格\n- `Deleted`：是否被劃掉（true = 已劃掉）\n\n### OCR_DEMO_REVIEWS（歷史紀錄的處理狀態，一張單據一筆）\n- `result_id`：對應 OCR_DEMO_RESULTS 的 id\n- `review_status`：已處理／未處理（沒有紀錄 = 未處理）\n- `reviewed_at`：標記已處理的時間\n- `review_note`：處理備註\n\n---\n註：2026-11-22 以前的舊資料，`route`／`intake` 是英文代碼，`intake_p`／`po_p` 是 0～1 的小數。" }),
+  node('說明：上傳頁面', 'n8n-nodes-base.stickyNote', 1, { color: 5, width: 460, height: 380, content: "## 🌐 上傳頁面（API）\n頁面是獨立的靜態網頁：repo 的 `web/index.html`，部署在 GitHub Pages。這個工作流程只提供 API：\n- 登入檢查：`GET /webhook/ocr-demo`\n- 上傳：`POST /webhook/ocr-demo`（串流：每張一段進度，最後一段是整批結果）\n- 歷史紀錄：`GET /webhook/ocr-demo/history`\n- 標記處理狀態：`POST /webhook/ocr-demo/review`\n\n全部都用 Basic Auth（n8n 憑證「OCR Demo 上傳頁 Basic Auth」）。" }),
 ];
 
+// 節點位置：同步自 2026-12-12 在 n8n 介面上重新排列後的畫布
 const LAYOUT = {
-  'Webhook Login': [0, -560], 'Respond Login': [240, -560],
-  'Webhook Upload': [0, 100],
-  'Split Files': [240, 100], 'Limit 20 Files': [460, 100], 'Batch Info': [680, 100],
-  'Loop Over Files': [920, 100],
-  'Check Image': [1160, 100], 'Normalize For Decision': [1380, 260], 'Decision Image Base64': [1600, 260], 'Gate A Decision': [1820, 260], 'Merge Gate A': [2040, 100], 'Read Gate A': [2260, 100],
-  'Needs OCR?': [2500, 100], 'Skip Result': [2740, -60],
-  'OCR Agent': [2740, 300], 'OCR Model': [2660, 520], 'OCR Output Parser': [2880, 520], 'OCR Fix Model': [2880, 700],
-  'Split OCR Items': [3140, 300], 'Line Amounts': [3360, 300], 'Real Items Only': [3580, 160], 'Write Item Rows': [3800, 160], 'Sum Lines': [3580, 420], 'Check Rules': [3800, 420], 'OCR Result': [4020, 420],
-  'Report Progress': [4260, -60], 'Write Result Row': [4480, -60],
-  'Aggregate Results': [1160, -300], 'Respond Upload': [1380, -300],
-  '說明：Decision 關卡 A 的問題': [-760, -360], '說明：資料表欄位對照': [-760, 580], '說明：上傳頁面': [520, -660],
+  'Webhook Login': [0, -560],
+  'Respond Login': [224, -560],
+  'Webhook Upload': [0, 224],
+  'Split Files': [288, 352],
+  'Limit 20 Files': [512, 352],
+  'Batch Info': [736, 352],
+  'Loop Over Files': [752, 224],
+  'Check Image': [1376, 368],
+  'Normalize For Decision': [1600, 432],
+  'Decision Image Base64': [1824, 432],
+  'Gate A Decision': [2048, 432],
+  'Merge Gate A': [2272, 368],
+  'Read Gate A': [2496, 368],
+  'Needs OCR?': [3376, 224],
+  'Skip Result': [4720, 448],
+  'OCR Agent': [3696, -224],
+  'OCR Model': [3664, 16],
+  'OCR Output Parser': [3792, 16],
+  'OCR Fix Model': [3872, 224],
+  'Split OCR Items': [4272, -16],
+  'Line Amounts': [4496, -16],
+  'Real Items Only': [4720, -112],
+  'Write Item Rows': [4944, -112],
+  'Sum Lines': [4720, 80],
+  'Check Rules': [4944, 80],
+  'OCR Result': [5168, 80],
+  'Report Progress': [5440, 224],
+  'Write Result Row': [5664, 368],
+  'Aggregate Results': [1392, -144],
+  'Respond Upload': [1616, -144],
+  'Webhook History': [16, 688],
+  'Get Results': [288, 816],
+  'Aggregate History': [512, 816],
+  'Get Items': [736, 816],
+  'Aggregate Items': [960, 816],
+  'Get Reviews': [1184, 816],
+  'Aggregate Reviews': [1408, 816],
+  'Respond History': [1632, 816],
+  'Webhook Review': [0, 992],
+  'Valid Review?': [224, 992],
+  'Save Review': [448, 896],
+  'Respond Review': [672, 896],
+  'Respond Bad Review': [448, 1088],
+  '說明：Decision 關卡 A 的問題': [-752, -352],
+  '說明：資料表欄位對照': [-752, 576],
+  '說明：上傳頁面': [528, -736],
 };
 for (const n of nodes) { if (!LAYOUT[n.name]) throw new Error('no layout for ' + n.name); n.position = LAYOUT[n.name]; }
 
@@ -222,6 +318,16 @@ const connections = {
   'Report Progress': { main: [[L('Write Result Row')]] },
   'Write Result Row': { main: [[L('Loop Over Files')]] },
   'Aggregate Results': { main: [[L('Respond Upload')]] },
+  'Webhook History': { main: [[L('Get Results')]] },
+  'Get Results': { main: [[L('Aggregate History')]] },
+  'Aggregate History': { main: [[L('Get Items')]] },
+  'Get Items': { main: [[L('Aggregate Items')]] },
+  'Aggregate Items': { main: [[L('Get Reviews')]] },
+  'Get Reviews': { main: [[L('Aggregate Reviews')]] },
+  'Aggregate Reviews': { main: [[L('Respond History')]] },
+  'Webhook Review': { main: [[L('Valid Review?')]] },
+  'Valid Review?': { main: [[L('Save Review')], [L('Respond Bad Review')]] },
+  'Save Review': { main: [[L('Respond Review')]] },
 };
 
 // 畫布群組（n8n 2.28+）：成員要是一段相連、單一入口與出口的節點，且不能含觸發節點。
@@ -233,6 +339,8 @@ const GROUPS = [
   ['④ 規則檢查 R1～R3 與寫入品項', '品項寫入 OCR_DEMO_ITEMS；逐筆四捨五入加總後檢查 R1 編號格式、R2 金額、R3 必填 → 自動入庫或待覆核',
     ['Split OCR Items', 'Line Amounts', 'Real Items Only', 'Write Item Rows', 'Sum Lines', 'Check Rules', 'OCR Result']],
   ['⑤ 彙總與回傳', '整批跑完後，把每張單據的結果合成清單，回傳給上傳頁面顯示', ['Aggregate Results', 'Respond Upload']],
+  ['⑥ 歷史紀錄', '讀出結果、品項、處理狀態三張表，回傳給頁面的「歷史紀錄」分頁',
+    ['Get Results', 'Aggregate History', 'Get Items', 'Aggregate Items', 'Get Reviews', 'Aggregate Reviews', 'Respond History']],
 ];
 const nodeGroups = GROUPS.map(([name, description, members]) => ({
   id: hid('group:' + name), name, description,

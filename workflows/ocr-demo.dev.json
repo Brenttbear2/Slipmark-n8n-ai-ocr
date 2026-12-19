@@ -32,7 +32,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        240,
+        224,
         -560
       ],
       "parameters": {
@@ -49,7 +49,7 @@
       "typeVersion": 2.2,
       "position": [
         0,
-        100
+        224
       ],
       "parameters": {
         "httpMethod": "POST",
@@ -73,8 +73,8 @@
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
       "position": [
-        240,
-        100
+        288,
+        352
       ],
       "parameters": {
         "fieldToSplitOut": "$binary",
@@ -91,8 +91,8 @@
       "type": "n8n-nodes-base.limit",
       "typeVersion": 1,
       "position": [
-        460,
-        100
+        512,
+        352
       ],
       "parameters": {
         "maxItems": 20
@@ -104,8 +104,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        680,
-        100
+        736,
+        352
       ],
       "parameters": {
         "includeOtherFields": true,
@@ -144,8 +144,8 @@
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
-        920,
-        100
+        752,
+        224
       ],
       "parameters": {
         "options": {}
@@ -158,8 +158,8 @@
       "type": "n8n-nodes-base.editImage",
       "typeVersion": 2,
       "position": [
-        1160,
-        100
+        1376,
+        368
       ],
       "parameters": {
         "operation": "information",
@@ -175,8 +175,8 @@
       "type": "n8n-nodes-base.editImage",
       "typeVersion": 2,
       "position": [
-        1380,
-        260
+        1600,
+        432
       ],
       "parameters": {
         "operation": "resize",
@@ -198,8 +198,8 @@
       "type": "n8n-nodes-base.extractFromFile",
       "typeVersion": 1.2,
       "position": [
-        1600,
-        260
+        1824,
+        432
       ],
       "parameters": {
         "operation": "binaryToPropery",
@@ -221,12 +221,12 @@
       "maxTries": 2,
       "onError": "continueRegularOutput",
       "position": [
-        1820,
-        260
+        2048,
+        432
       ],
       "parameters": {
         "method": "POST",
-        "url": "https://openrouter.ai/api/alpha/decisions",
+        "url": "https://openrouter.ai/api/v1/decisions",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "openRouterApi",
         "sendBody": true,
@@ -256,8 +256,8 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        2040,
-        100
+        2272,
+        368
       ],
       "parameters": {
         "mode": "combine",
@@ -271,8 +271,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2260,
-        100
+        2496,
+        368
       ],
       "parameters": {
         "includeOtherFields": true,
@@ -341,8 +341,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        2500,
-        100
+        3376,
+        224
       ],
       "parameters": {
         "conditions": {
@@ -376,8 +376,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2740,
-        -60
+        4720,
+        448
       ],
       "parameters": {
         "assignments": {
@@ -460,8 +460,8 @@
       "maxTries": 2,
       "onError": "continueRegularOutput",
       "position": [
-        2740,
-        300
+        3696,
+        -224
       ],
       "parameters": {
         "promptType": "define",
@@ -479,15 +479,13 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
       "typeVersion": 1,
       "position": [
-        2660,
-        520
+        3664,
+        16
       ],
       "parameters": {
-        "model": "google/gemini-4-hydrogen",
+        "model": "google/gemini-helium",
         "options": {
-          "reasoningEffort": "low",
-          "temperature": 0.5,
-          "topP": 0.7
+          "reasoningEffort": "minimal"
         }
       },
       "credentials": {
@@ -503,8 +501,8 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.3,
       "position": [
-        2880,
-        520
+        3792,
+        16
       ],
       "parameters": {
         "jsonSchemaExample": "{\n\"品項名稱\": [\n{\"項目\": \"可樂\", \"單價\": 120, \"數量\": 1, \"單位\": \"罐\", \"已刪除\": false},\n{\"項目\": \"蔬菜\", \"單價\": 90, \"數量\": 1, \"單位\": \"包\", \"已刪除\": true}\n],\n\"採購單編號\": \"5100012345\",\n\"送貨日期\": \"2025/07/14\",\n\"稅金\": 10,\n\"總價格\": 220,\n\"備註\": \"已刪除\"\n}",
@@ -517,8 +515,8 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
       "typeVersion": 1,
       "position": [
-        2880,
-        700
+        3872,
+        224
       ],
       "parameters": {
         "model": "google/gemini-2.5-flash-lite",
@@ -537,8 +535,8 @@
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
       "position": [
-        3140,
-        300
+        4272,
+        -16
       ],
       "parameters": {
         "fieldToSplitOut": "output.品項名稱",
@@ -555,8 +553,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        3360,
-        300
+        4496,
+        -16
       ],
       "parameters": {
         "assignments": {
@@ -610,8 +608,8 @@
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
       "position": [
-        3580,
-        160
+        4720,
+        -112
       ],
       "parameters": {
         "conditions": {
@@ -644,8 +642,8 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
-        3800,
-        160
+        4944,
+        -112
       ],
       "parameters": {
         "resource": "row",
@@ -658,7 +656,7 @@
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "PO_NO": "={{ Number(String(($('OCR Agent').first().json.output ?? {})['採購單編號'] ?? '').trim()) || null }}",
+            "PO_NO": "={{ Number(String(($('OCR Agent').first().json.output ?? {})['採購單編號'] ?? '').normalize('NFKC').replace(/\\D/g, '')) || null }}",
             "Total_price": "={{ Number(($('OCR Agent').first().json.output ?? {})['總價格']) || 0 }}",
             "Items": "={{ $json.item_name }}",
             "Deleted": "={{ $json.deleted }}",
@@ -746,8 +744,8 @@
       "type": "n8n-nodes-base.summarize",
       "typeVersion": 1.1,
       "position": [
-        3580,
-        420
+        4720,
+        80
       ],
       "parameters": {
         "fieldsToSummarize": {
@@ -779,8 +777,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        3800,
-        420
+        4944,
+        80
       ],
       "parameters": {
         "assignments": {
@@ -819,7 +817,7 @@
               "id": "7e260f41-c091-4b40-8b0d-5582e16bfc41",
               "name": "PO_NO",
               "type": "string",
-              "value": "={{ String(($('OCR Agent').first().json.output ?? {})['採購單編號'] ?? '').trim() }}"
+              "value": "={{ String(($('OCR Agent').first().json.output ?? {})['採購單編號'] ?? '').normalize('NFKC').replace(/\\D/g, '') }}"
             },
             {
               "id": "228bd4f2-985e-4cf6-8a51-ae67b058dc0d",
@@ -849,7 +847,7 @@
               "id": "4b27ab66-70f8-4e9e-a803-e12ea40560aa",
               "name": "r1_fail",
               "type": "boolean",
-              "value": "={{ Array.isArray(($('OCR Agent').first().json.output ?? {})['品項名稱']) && !/^5100\\d{6}$/.test(String(($('OCR Agent').first().json.output ?? {})['採購單編號'] ?? '').trim()) }}"
+              "value": "={{ Array.isArray(($('OCR Agent').first().json.output ?? {})['品項名稱']) && !/^5100\\d{6}$/.test(String(($('OCR Agent').first().json.output ?? {})['採購單編號'] ?? '').normalize('NFKC').replace(/\\D/g, '')) }}"
             },
             {
               "id": "f86bde33-49e3-46c5-9b07-839104b3768b",
@@ -861,7 +859,7 @@
               "id": "41df7053-7b01-4414-86e2-0f2eadf4e935",
               "name": "r3_fail",
               "type": "boolean",
-              "value": "={{ Array.isArray(($('OCR Agent').first().json.output ?? {})['品項名稱']) && ($json.sum_item_n === 0 || !String(($('OCR Agent').first().json.output ?? {})['採購單編號'] ?? '').trim() || (Number(($('OCR Agent').first().json.output ?? {})['總價格']) || 0) <= 0) }}"
+              "value": "={{ Array.isArray(($('OCR Agent').first().json.output ?? {})['品項名稱']) && ($json.sum_item_n === 0 || !String(($('OCR Agent').first().json.output ?? {})['採購單編號'] ?? '').normalize('NFKC').replace(/\\D/g, '') || (Number(($('OCR Agent').first().json.output ?? {})['總價格']) || 0) <= 0) }}"
             },
             {
               "id": "6f1e06a1-45f5-4de3-a33b-cdef58a932c2",
@@ -907,8 +905,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4020,
-        420
+        5168,
+        80
       ],
       "parameters": {
         "includeOtherFields": true,
@@ -940,8 +938,8 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
-        4480,
-        -60
+        5664,
+        368
       ],
       "parameters": {
         "resource": "row",
@@ -1090,8 +1088,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        4260,
-        -60
+        5440,
+        224
       ],
       "parameters": {
         "respondWith": "json",
@@ -1108,8 +1106,8 @@
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        1160,
-        -300
+        1392,
+        -144
       ],
       "parameters": {
         "aggregate": "aggregateAllItemData",
@@ -1126,8 +1124,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        1380,
-        -300
+        1616,
+        -144
       ],
       "parameters": {
         "respondWith": "json",
@@ -1139,19 +1137,362 @@
       "notes": "串流回傳最後一段 { type: result, batch_id, seconds, files[] } 給上傳頁面"
     },
     {
+      "id": "3594a916-cbf9-4534-a00e-8046e11a42c6",
+      "name": "Webhook History",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        16,
+        688
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "ocr-demo/history",
+        "authentication": "basicAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "DQSaOMYmD13n1Mdl",
+          "name": "OCR Demo 上傳頁 Basic Auth"
+        }
+      },
+      "webhookId": "5b225531-b670-485a-b024-55fec556cba9",
+      "notes": "歷史紀錄分頁：GET /webhook/ocr-demo/history，回傳 { results, items, reviews }"
+    },
+    {
+      "id": "12b5d9ca-5928-445b-bba8-afeee36d8e73",
+      "name": "Get Results",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        288,
+        816
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "u0vMZI8Uw4bpjnyZ",
+          "mode": "id"
+        },
+        "returnAll": true,
+        "orderBy": true,
+        "orderByColumn": "createdAt",
+        "orderByDirection": "DESC"
+      },
+      "alwaysOutputData": true,
+      "notes": "所有單據結果，新的在前"
+    },
+    {
+      "id": "1b3a30db-31fb-4247-9267-a343065c732b",
+      "name": "Aggregate History",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        512,
+        816
+      ],
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "results",
+        "options": {}
+      }
+    },
+    {
+      "id": "d5536810-830a-49a9-82ed-045365f58fe3",
+      "name": "Get Items",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        736,
+        816
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "CfonWvfPsTnutI6Z",
+          "mode": "id"
+        },
+        "returnAll": true,
+        "orderBy": true,
+        "orderByColumn": "createdAt",
+        "orderByDirection": "DESC"
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "61b7aa06-b680-49d2-877a-6f0a795552ad",
+      "name": "Aggregate Items",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        960,
+        816
+      ],
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "items",
+        "include": "specifiedFields",
+        "fieldsToInclude": "batch_id,file_name,Items,Deleted",
+        "options": {}
+      }
+    },
+    {
+      "id": "3b68989e-93f4-4b19-b963-bd196fa4d477",
+      "name": "Get Reviews",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1184,
+        816
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "aHXVzQcl5QMQ3U7w",
+          "mode": "id"
+        },
+        "returnAll": true,
+        "orderBy": true,
+        "orderByColumn": "createdAt",
+        "orderByDirection": "DESC"
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "3cbacbcb-71cb-4b53-9b3d-ae3bba97936c",
+      "name": "Aggregate Reviews",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        1408,
+        816
+      ],
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "reviews",
+        "include": "specifiedFields",
+        "fieldsToInclude": "result_id,review_status,reviewed_at,review_note",
+        "options": {}
+      }
+    },
+    {
+      "id": "f5a4f139-d192-45f9-bdb3-6183e871eee9",
+      "name": "Respond History",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1632,
+        816
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { results: $('Aggregate History').first().json.results.filter(r => r.id), items: $('Aggregate Items').first().json.items.filter(i => i.batch_id), reviews: $json.reviews.filter(v => v.result_id) } }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "a870656b-8464-4f38-b4ae-fcc6a10791ff",
+      "name": "Webhook Review",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        992
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ocr-demo/review",
+        "authentication": "basicAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "DQSaOMYmD13n1Mdl",
+          "name": "OCR Demo 上傳頁 Basic Auth"
+        }
+      },
+      "webhookId": "0a1d56d4-0bc6-4b8e-9362-4e57745e83b5",
+      "notes": "歷史紀錄的「標記已處理」：POST /webhook/ocr-demo/review，JSON { id, status: 已處理|未處理, note }"
+    },
+    {
+      "id": "0a4155c3-0694-41d2-842b-824975c5b8b6",
+      "name": "Valid Review?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        224,
+        992
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "5933f16a-e6bf-4248-bb11-a9cd79db70ef",
+              "leftValue": "={{ Number.isInteger(Number($json.body?.id)) && Number($json.body?.id) > 0 && ['已處理', '未處理'].includes($json.body?.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "id 必須是正整數，status 只接受「已處理」或「未處理」"
+    },
+    {
+      "id": "d8f830a2-cb6e-4fe4-b52e-a497b7438974",
+      "name": "Save Review",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        896
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "upsert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "aHXVzQcl5QMQ3U7w",
+          "mode": "id"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "result_id",
+              "condition": "eq",
+              "keyValue": "={{ Number($json.body.id) }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "result_id": "={{ Number($json.body.id) }}",
+            "review_status": "={{ $json.body.status }}",
+            "reviewed_at": "={{ $json.body.status === '已處理' ? $now.toISO() : null }}",
+            "review_note": "={{ String($json.body.note ?? '').trim().slice(0, 200) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "result_id",
+              "displayName": "result_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "review_status",
+              "displayName": "review_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "reviewed_at",
+              "displayName": "reviewed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "review_note",
+              "displayName": "review_note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "notes": "同一張單據（result_id）已經有紀錄就更新，沒有就新增"
+    },
+    {
+      "id": "17ca9b92-20d2-4012-a98c-2dfdf53e8642",
+      "name": "Respond Review",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        672,
+        896
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, result_id: $json.result_id, review_status: $json.review_status, reviewed_at: $json.reviewed_at, review_note: $json.review_note } }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "c2b5b579-f6bb-41fb-9981-bacd7a6ab20b",
+      "name": "Respond Bad Review",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        448,
+        1088
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{ \"ok\": false, \"error\": \"參數錯誤\" }",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    },
+    {
       "id": "9fc915ed-bc41-48e4-bbe0-98c211b6f14c",
       "name": "說明：Decision 關卡 A 的問題",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -760,
-        -360
+        -752,
+        -352
       ],
       "parameters": {
         "color": 6,
         "width": 700,
         "height": 900,
-        "content": "## 🧭 Decision 關卡 A（Microsoft-Decision-1.1）\n節點：**Gate A Decision**（HTTP `POST /api/alpha/decisions`）\n輸入：Normalize For Decision 縮到最長邊 1568 px 的 JPEG\n只判斷「這張要不要跑 OCR」，**不擷取任何欄位**。\n\n---\n### 問題 1　`intake`（choice 單選）\n**這張圖片能否進行進貨單據辨識？**\n- `ok`（寫入「進貨單據」）：供應商的進貨單據（送貨單、出貨單、交貨單、銷貨單、估價單、發票等），有品項明細\n- `not_doc`（寫入「非進貨單據」）：不是進貨單據（商品照片、空白頁或其他文件）\n- `unreadable`（寫入「影像不清」）：是單據，但模糊、嚴重裁切或無法辨識\n\n→ 寫入 `intake`（中文選項）與 `intake_p`（信心度 %）\n→ `not_doc` / `unreadable` 且信心度 ≥ 70%：**退回**，不跑 OCR（Needs OCR? = false）\n→ 其他情況照跑 OCR；若信心度 < 70%，加註「單據類型不確定」並轉**待覆核**\n\n---\n### 問題 2　`has_po_no`（noul 是 / 否機率）\n**單據上是否有以 5100 開頭的 10 碼採購單編號（通常為手寫）？**\n\n→ 寫入 `po_p`（有採購單號的機率 %）\n→ 目前**只記錄**在 OCR_DEMO_RESULTS，不影響分流（PO 格式由 R1 檢查）\n\n---\n⚠️ 呼叫失敗（非 200）時不退回，照跑 OCR，並加註「Decision 呼叫失敗」轉待覆核。\n刪除線（`已刪除`）不是這裡判斷的，由 ③ OCR Agent 逐筆標記。"
+        "content": "## 🧭 Decision 關卡 A（Microsoft-Decision-1.1）\n節點：**Gate A Decision**（HTTP `POST /api/v1/decisions`）\n輸入：Normalize For Decision 縮到最長邊 1568 px 的 JPEG\n只判斷「這張要不要跑 OCR」，**不擷取任何欄位**。\n\n---\n### 問題 1　`intake`（choice 單選）\n**這張圖片能否進行進貨單據辨識？**\n- `ok`（寫入「進貨單據」）：供應商的進貨單據（送貨單、出貨單、交貨單、銷貨單、估價單、發票等），有品項明細\n- `not_doc`（寫入「非進貨單據」）：不是進貨單據（商品照片、空白頁或其他文件）\n- `unreadable`（寫入「影像不清」）：是單據，但模糊、嚴重裁切或無法辨識\n\n→ 寫入 `intake`（中文選項）與 `intake_p`（信心度 %）\n→ `not_doc` / `unreadable` 且信心度 ≥ 70%：**退回**，不跑 OCR（Needs OCR? = false）\n→ 其他情況照跑 OCR；若信心度 < 70%，加註「單據類型不確定」並轉**待覆核**\n\n---\n### 問題 2　`has_po_no`（noul 是 / 否機率）\n**單據上是否有以 5100 開頭的 10 碼採購單編號（通常為手寫）？**\n\n→ 寫入 `po_p`（有採購單號的機率 %）\n→ 目前**只記錄**在 OCR_DEMO_RESULTS，不影響分流（PO 格式由 R1 檢查）\n\n---\n⚠️ 呼叫失敗（非 200）時不退回，照跑 OCR，並加註「Decision 呼叫失敗」轉待覆核。\n刪除線（`已刪除`）不是這裡判斷的，由 ③ OCR Agent 逐筆標記。"
       }
     },
     {
@@ -1160,14 +1501,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -760,
-        580
+        -752,
+        576
       ],
       "parameters": {
         "color": 4,
         "width": 700,
-        "height": 780,
-        "content": "## 📋 資料表欄位對照\nn8n 資料表的欄位名稱只能用英文，對照如下。\n\n### OCR_DEMO_RESULTS（每張單據一筆）\n- `batch_id`：批次編號（B 日期 - 執行編號）\n- `file_name`：檔名\n- `route`：處理結果（自動入庫／待覆核／退回／失敗）\n- `reason`：待覆核、退回或失敗的原因\n- `PO_NO`：採購單編號\n- `total_price`：總價格（含稅）\n- `deleted_items`：被劃掉的品項數\n- `intake`：Decision 判斷的單據類型（進貨單據／非進貨單據／影像不清／未知）\n- `intake_p`：上面判斷的信心度（%）\n- `po_p`：Decision 認為有 5100 採購單號的機率（%）\n\n### OCR_DEMO_ITEMS（每個品項一筆，只寫有跑 OCR 的單據）\n- `batch_id`、`file_name`：同上\n- `PO_NO`：採購單編號\n- `Items`：品項名稱\n- `Total_price`：整張單據的總價格\n- `Deleted`：是否被劃掉（true = 已劃掉）\n\n---\n註：2026-11-22 以前的舊資料，`route`／`intake` 是英文代碼，`intake_p`／`po_p` 是 0～1 的小數。"
+        "height": 960,
+        "content": "## 📋 資料表欄位對照\nn8n 資料表的欄位名稱只能用英文，對照如下。\n\n### OCR_DEMO_RESULTS（每張單據一筆）\n- `batch_id`：批次編號（B 日期 - 執行編號）\n- `file_name`：檔名\n- `route`：處理結果（自動入庫／待覆核／退回／失敗）\n- `reason`：待覆核、退回或失敗的原因\n- `PO_NO`：採購單編號\n- `total_price`：總價格（含稅）\n- `deleted_items`：被劃掉的品項數\n- `intake`：Decision 判斷的單據類型（進貨單據／非進貨單據／影像不清／未知）\n- `intake_p`：上面判斷的信心度（%）\n- `po_p`：Decision 認為有 5100 採購單號的機率（%）\n\n### OCR_DEMO_ITEMS（每個品項一筆，只寫有跑 OCR 的單據）\n- `batch_id`、`file_name`：同上\n- `PO_NO`：採購單編號\n- `Items`：品項名稱\n- `Total_price`：整張單據的總價格\n- `Deleted`：是否被劃掉（true = 已劃掉）\n\n### OCR_DEMO_REVIEWS（歷史紀錄的處理狀態，一張單據一筆）\n- `result_id`：對應 OCR_DEMO_RESULTS 的 id\n- `review_status`：已處理／未處理（沒有紀錄 = 未處理）\n- `reviewed_at`：標記已處理的時間\n- `review_note`：處理備註\n\n---\n註：2026-11-22 以前的舊資料，`route`／`intake` 是英文代碼，`intake_p`／`po_p` 是 0～1 的小數。"
       }
     },
     {
@@ -1176,14 +1517,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        520,
-        -660
+        528,
+        -736
       ],
       "parameters": {
         "color": 5,
         "width": 460,
-        "height": 300,
-        "content": "## 🌐 上傳頁面（API）\n頁面是獨立的靜態網頁：repo 的 `web/index.html`，部署在 GitHub Pages。這個工作流程只提供 API：\n- 登入檢查：`GET /webhook/ocr-demo`\n- 上傳：`POST /webhook/ocr-demo`（串流：每張一段進度，最後一段是整批結果）\n\n兩者都用 Basic Auth（n8n 憑證「OCR Demo 上傳頁 Basic Auth」）。"
+        "height": 380,
+        "content": "## 🌐 上傳頁面（API）\n頁面是獨立的靜態網頁：repo 的 `web/index.html`，部署在 GitHub Pages。這個工作流程只提供 API：\n- 登入檢查：`GET /webhook/ocr-demo`\n- 上傳：`POST /webhook/ocr-demo`（串流：每張一段進度，最後一段是整批結果）\n- 歷史紀錄：`GET /webhook/ocr-demo/history`\n- 標記處理狀態：`POST /webhook/ocr-demo/review`\n\n全部都用 Basic Auth（n8n 憑證「OCR Demo 上傳頁 Basic Auth」）。"
       }
     }
   ],
@@ -1508,6 +1849,123 @@
           }
         ]
       ]
+    },
+    "Webhook History": {
+      "main": [
+        [
+          {
+            "node": "Get Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Results": {
+      "main": [
+        [
+          {
+            "node": "Aggregate History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate History": {
+      "main": [
+        [
+          {
+            "node": "Get Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Items": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Items": {
+      "main": [
+        [
+          {
+            "node": "Get Reviews",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Reviews": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Reviews",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Reviews": {
+      "main": [
+        [
+          {
+            "node": "Respond History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Review": {
+      "main": [
+        [
+          {
+            "node": "Valid Review?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid Review?": {
+      "main": [
+        [
+          {
+            "node": "Save Review",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Bad Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Review": {
+      "main": [
+        [
+          {
+            "node": "Respond Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "nodeGroups": [
@@ -1566,6 +2024,20 @@
       "nodeIds": [
         "2773a5af-0b7d-4bc4-a81a-9e91d5c03078",
         "81444dde-ab08-4059-a429-f4ecefb5c39c"
+      ]
+    },
+    {
+      "id": "984927cb-b7b5-40e4-8253-9d00a856621d",
+      "name": "⑥ 歷史紀錄",
+      "description": "讀出結果、品項、處理狀態三張表，回傳給頁面的「歷史紀錄」分頁",
+      "nodeIds": [
+        "12b5d9ca-5928-445b-bba8-afeee36d8e73",
+        "1b3a30db-31fb-4247-9267-a343065c732b",
+        "d5536810-830a-49a9-82ed-045365f58fe3",
+        "61b7aa06-b680-49d2-877a-6f0a795552ad",
+        "3b68989e-93f4-4b19-b963-bd196fa4d477",
+        "3cbacbcb-71cb-4b53-9b3d-ae3bba97936c",
+        "f5a4f139-d192-45f9-bdb3-6183e871eee9"
       ]
     }
   ],

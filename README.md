@@ -14,6 +14,7 @@ AI OCR for supplier delivery slips, built with n8n. Batch-upload photos, extract
 - **手寫刪除線**：辨識被手寫劃掉的品項，金額核對時排除
 - **規則檢查**：依下方規則把單據分成「自動入庫」「待覆核」「退回」「失敗」
 - **即時結果**：每辨識完一張就顯示在頁面上；點選單據可看原圖、品項明細與金額核對
+- **歷史紀錄**：查詢以前上傳過的單據，可依結果、期間、採購單號或檔名篩選；待覆核、退回、失敗的單據可以加上備註並標記為「已處理」
 
 ## 運作方式
 
@@ -60,10 +61,12 @@ n8n 工作流程
 
 ## API
 
-工作流程提供兩支 API，都使用 Basic Auth：
+工作流程提供四支 API，都使用 Basic Auth：
 
 - `GET /webhook/ocr-demo`：檢查帳密，正確回 `{ "ok": true }`
 - `POST /webhook/ocr-demo`：上傳照片（multipart，每張照片一個檔案）。以串流回應，每行一段 JSON：每辨識完一張回傳一段 `{ type: "progress", done, total, file }`，最後一段是 `{ type: "result", batch_id, files[] }`
+- `GET /webhook/ocr-demo/history`：歷史紀錄，回傳 `{ results[], items[], reviews[] }`（單據結果、品項、處理狀態）
+- `POST /webhook/ocr-demo/review`：標記處理狀態，JSON `{ id, status: "已處理" | "未處理", note }`
 
 ## 自行架設
 
@@ -76,5 +79,5 @@ n8n 工作流程
 ## 限制
 
 - 這是示範專案，不適合直接用在正式環境
-- 原圖不會保存，只在上傳的瀏覽器分頁裡顯示
+- 原圖不會保存，只在上傳的瀏覽器分頁裡顯示；歷史紀錄只有品項名稱，沒有單價與數量
 - 辨識結果依模型而定，「待覆核」的單據仍需要人工確認
