@@ -14,7 +14,7 @@ AI OCR for supplier delivery slips, built with n8n. Batch-upload photos, extract
 - **手寫刪除線**：辨識被手寫劃掉的品項，金額核對時排除
 - **規則檢查**：依下方規則把單據分成「自動入庫」「待覆核」「退回」「失敗」
 - **即時結果**：每辨識完一張就顯示在頁面上；點選單據可看原圖、品項明細與金額核對
-- **歷史紀錄**：查詢以前上傳過的單據，可依結果、期間、採購單號或檔名篩選；待覆核、退回、失敗的單據可以加上備註並標記為「已處理」
+- **歷史紀錄**：查詢以前上傳過的單據，可依結果、期間、採購單號或檔名篩選；待覆核、退回、失敗的單據可以修正採購單號與總價、加上備註並標記為「已處理」（AI 原本讀到的值會保留）
 
 ## 運作方式
 
@@ -66,7 +66,7 @@ n8n 工作流程
 - `GET /webhook/ocr-demo`：檢查帳密，正確回 `{ "ok": true }`
 - `POST /webhook/ocr-demo`：上傳照片（multipart，每張照片一個檔案）。以串流回應，每行一段 JSON：每辨識完一張回傳一段 `{ type: "progress", done, total, file }`，最後一段是 `{ type: "result", batch_id, files[] }`
 - `GET /webhook/ocr-demo/history`：歷史紀錄，回傳 `{ results[], items[], reviews[] }`（單據結果、品項、處理狀態）
-- `POST /webhook/ocr-demo/review`：標記處理狀態，JSON `{ id, status: "已處理" | "未處理", note }`
+- `POST /webhook/ocr-demo/review`：人工處理，JSON `{ id, status: "已處理" | "未處理", note, po_fixed, total_fixed }`（`po_fixed` 空白或 5100 開頭 10 碼，`total_fixed` 空白或 0 以上的數字）
 
 ## 自行架設
 

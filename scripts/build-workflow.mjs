@@ -194,7 +194,7 @@ const nodes = [
   }),
   node('Get Reviews', 'n8n-nodes-base.dataTable', 1.1, tableGet(REVIEWS_TABLE), { alwaysOutputData: true }),
   node('Aggregate Reviews', 'n8n-nodes-base.aggregate', 1, {
-    aggregate: 'aggregateAllItemData', destinationFieldName: 'reviews', include: 'specifiedFields', fieldsToInclude: 'result_id,review_status,reviewed_at,review_note', options: {},
+    aggregate: 'aggregateAllItemData', destinationFieldName: 'reviews', include: 'specifiedFields', fieldsToInclude: 'result_id,review_status,reviewed_at,review_note,po_fixed,total_fixed', options: {},
   }),
   node('Respond History', 'n8n-nodes-base.respondToWebhook', 1.5, {
     respondWith: 'json',
@@ -204,9 +204,12 @@ const nodes = [
   }),
   // ── 標記處理狀態：寫進 OCR_DEMO_REVIEWS（一張單據一筆，已有就更新）──
   node('Webhook Review', 'n8n-nodes-base.webhook', 2.2, { httpMethod: 'POST', path: 'ocr-demo/review', authentication: 'basicAuth', responseMode: 'responseNode', options: {} },
-    { ...BASIC_AUTH, webhookId: hid('webhook:review'), notes: '歷史紀錄的「標記已處理」：POST /webhook/ocr-demo/review，JSON { id, status: 已處理|未處理, note }' }),
-  node('Valid Review?', 'n8n-nodes-base.if', 2.4, boolIf("Number.isInteger(Number($json.body?.id)) && Number($json.body?.id) > 0 && ['已處理', '未處理'].includes($json.body?.status)"),
-    { notes: 'id 必須是正整數，status 只接受「已處理」或「未處理」' }),
+    { ...BASIC_AUTH, webhookId: hid('webhook:review'), notes: '歷史紀錄的「人工處理」：POST /webhook/ocr-demo/review，JSON { id, status: 已處理|未處理, note, po_fixed, total_fixed }' }),
+  node('Valid Review?', 'n8n-nodes-base.if', 2.4, boolIf(
+    "Number.isInteger(Number($json.body?.id)) && Number($json.body?.id) > 0 && ['已處理', '未處理'].includes($json.body?.status)" +
+    " && /^(5100\\d{6})?$/.test(String($json.body?.po_fixed ?? ''))" +
+    " && ($json.body?.total_fixed == null || $json.body?.total_fixed === '' || (Number.isFinite(Number($json.body.total_fixed)) && Number($json.body.total_fixed) >= 0))"),
+    { notes: 'id 必須是正整數，status 只接受「已處理」或「未處理」；修正的單號要空白或 5100 開頭 10 碼，修正的總價要空白或 0 以上的數字' }),
   node('Save Review', 'n8n-nodes-base.dataTable', 1.1, {
     resource: 'row', operation: 'upsert', dataTableId: { __rl: true, value: REVIEWS_TABLE, mode: 'id' },
     matchType: 'allConditions',
@@ -218,15 +221,18 @@ const nodes = [
         review_status: '={{ $json.body.status }}',
         reviewed_at: "={{ $json.body.status === '已處理' ? $now.toISO() : null }}",
         review_note: "={{ String($json.body.note ?? '').trim().slice(0, 200) }}",
+        // 人工修正值；AI 原本讀到的值留在 OCR_DEMO_RESULTS，不覆蓋
+        po_fixed: "={{ String($json.body.po_fixed ?? '') }}",
+        total_fixed: "={{ $json.body.total_fixed == null || $json.body.total_fixed === '' ? null : Number($json.body.total_fixed) }}",
       },
-      matchingColumns: [], schema: [col('result_id', 'number'), col('review_status', 'string'), col('reviewed_at', 'dateTime'), col('review_note', 'string')],
+      matchingColumns: [], schema: [col('result_id', 'number'), col('review_status', 'string'), col('reviewed_at', 'dateTime'), col('review_note', 'string'), col('po_fixed', 'string'), col('total_fixed', 'number')],
       attemptToConvertTypes: false, convertFieldsToString: false,
     },
     options: {},
   }, { notes: '同一張單據（result_id）已經有紀錄就更新，沒有就新增' }),
   node('Respond Review', 'n8n-nodes-base.respondToWebhook', 1.5, {
     respondWith: 'json',
-    responseBody: "={{ { ok: true, result_id: $json.result_id, review_status: $json.review_status, reviewed_at: $json.reviewed_at, review_note: $json.review_note } }}",
+    responseBody: "={{ { ok: true, result_id: $json.result_id, review_status: $json.review_status, reviewed_at: $json.reviewed_at, review_note: $json.review_note, po_fixed: $json.po_fixed, total_fixed: $json.total_fixed } }}",
     options: {},
   }),
   node('Respond Bad Review', 'n8n-nodes-base.respondToWebhook', 1.5, {
@@ -234,7 +240,7 @@ const nodes = [
   }),
   // ── 說明 ──
   node('說明：Decision 關卡 A 的問題', 'n8n-nodes-base.stickyNote', 1, { color: 6, width: 700, height: 900, content: "## 🧭 Decision 關卡 A（Microsoft-Decision-1.1）\n節點：**Gate A Decision**（HTTP `POST /api/v1/decisions`）\n輸入：Normalize For Decision 縮到最長邊 1568 px 的 JPEG\n只判斷「這張要不要跑 OCR」，**不擷取任何欄位**。\n\n---\n### 問題 1　`intake`（choice 單選）\n**這張圖片能否進行進貨單據辨識？**\n- `ok`（寫入「進貨單據」）：供應商的進貨單據（送貨單、出貨單、交貨單、銷貨單、估價單、發票等），有品項明細\n- `not_doc`（寫入「非進貨單據」）：不是進貨單據（商品照片、空白頁或其他文件）\n- `unreadable`（寫入「影像不清」）：是單據，但模糊、嚴重裁切或無法辨識\n\n→ 寫入 `intake`（中文選項）與 `intake_p`（信心度 %）\n→ `not_doc` / `unreadable` 且信心度 ≥ 70%：**退回**，不跑 OCR（Needs OCR? = false）\n→ 其他情況照跑 OCR；若信心度 < 70%，加註「單據類型不確定」並轉**待覆核**\n\n---\n### 問題 2　`has_po_no`（noul 是 / 否機率）\n**單據上是否有以 5100 開頭的 10 碼採購單編號（通常為手寫）？**\n\n→ 寫入 `po_p`（有採購單號的機率 %）\n→ 目前**只記錄**在 OCR_DEMO_RESULTS，不影響分流（PO 格式由 R1 檢查）\n\n---\n⚠️ 呼叫失敗（非 200）時不退回，照跑 OCR，並加註「Decision 呼叫失敗」轉待覆核。\n刪除線（`已刪除`）不是這裡判斷的，由 ③ OCR Agent 逐筆標記。" }),
-  node('說明：資料表欄位對照', 'n8n-nodes-base.stickyNote', 1, { color: 4, width: 700, height: 960, content: "## 📋 資料表欄位對照\nn8n 資料表的欄位名稱只能用英文，對照如下。\n\n### OCR_DEMO_RESULTS（每張單據一筆）\n- `batch_id`：批次編號（B 日期 - 執行編號）\n- `file_name`：檔名\n- `route`：處理結果（自動入庫／待覆核／退回／失敗）\n- `reason`：待覆核、退回或失敗的原因\n- `PO_NO`：採購單編號\n- `total_price`：總價格（含稅）\n- `deleted_items`：被劃掉的品項數\n- `intake`：Decision 判斷的單據類型（進貨單據／非進貨單據／影像不清／未知）\n- `intake_p`：上面判斷的信心度（%）\n- `po_p`：Decision 認為有 5100 採購單號的機率（%）\n\n### OCR_DEMO_ITEMS（每個品項一筆，只寫有跑 OCR 的單據）\n- `batch_id`、`file_name`：同上\n- `PO_NO`：採購單編號\n- `Items`：品項名稱\n- `Total_price`：整張單據的總價格\n- `Deleted`：是否被劃掉（true = 已劃掉）\n\n### OCR_DEMO_REVIEWS（歷史紀錄的處理狀態，一張單據一筆）\n- `result_id`：對應 OCR_DEMO_RESULTS 的 id\n- `review_status`：已處理／未處理（沒有紀錄 = 未處理）\n- `reviewed_at`：標記已處理的時間\n- `review_note`：處理備註\n\n---\n註：2026-11-22 以前的舊資料，`route`／`intake` 是英文代碼，`intake_p`／`po_p` 是 0～1 的小數。" }),
+  node('說明：資料表欄位對照', 'n8n-nodes-base.stickyNote', 1, { color: 4, width: 700, height: 960, content: "## 📋 資料表欄位對照\nn8n 資料表的欄位名稱只能用英文，對照如下。\n\n### OCR_DEMO_RESULTS（每張單據一筆）\n- `batch_id`：批次編號（B 日期 - 執行編號）\n- `file_name`：檔名\n- `route`：處理結果（自動入庫／待覆核／退回／失敗）\n- `reason`：待覆核、退回或失敗的原因\n- `PO_NO`：採購單編號\n- `total_price`：總價格（含稅）\n- `deleted_items`：被劃掉的品項數\n- `intake`：Decision 判斷的單據類型（進貨單據／非進貨單據／影像不清／未知）\n- `intake_p`：上面判斷的信心度（%）\n- `po_p`：Decision 認為有 5100 採購單號的機率（%）\n\n### OCR_DEMO_ITEMS（每個品項一筆，只寫有跑 OCR 的單據）\n- `batch_id`、`file_name`：同上\n- `PO_NO`：採購單編號\n- `Items`：品項名稱\n- `Total_price`：整張單據的總價格\n- `Deleted`：是否被劃掉（true = 已劃掉）\n\n### OCR_DEMO_REVIEWS（歷史紀錄的處理狀態，一張單據一筆）\n- `result_id`：對應 OCR_DEMO_RESULTS 的 id\n- `review_status`：已處理／未處理（沒有紀錄 = 未處理）\n- `reviewed_at`：標記已處理的時間\n- `review_note`：處理備註\n- `po_fixed`／`total_fixed`：人工修正後的採購單號／總價（空白 = 沒修正；AI 原本讀到的值留在 OCR_DEMO_RESULTS）\n\n---\n註：2026-11-22 以前的舊資料，`route`／`intake` 是英文代碼，`intake_p`／`po_p` 是 0～1 的小數。" }),
   node('說明：上傳頁面', 'n8n-nodes-base.stickyNote', 1, { color: 5, width: 460, height: 380, content: "## 🌐 上傳頁面（API）\n頁面是獨立的靜態網頁：repo 的 `web/index.html`，部署在 GitHub Pages。這個工作流程只提供 API：\n- 登入檢查：`GET /webhook/ocr-demo`\n- 上傳：`POST /webhook/ocr-demo`（串流：每張一段進度，最後一段是整批結果）\n- 歷史紀錄：`GET /webhook/ocr-demo/history`\n- 標記處理狀態：`POST /webhook/ocr-demo/review`\n\n全部都用 Basic Auth（n8n 憑證「OCR Demo 上傳頁 Basic Auth」）。" }),
 ];
 

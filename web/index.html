@@ -78,15 +78,22 @@ body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--f-
 .bar-user .btn { min-height: 32px; padding: 0 12px; font-size: 13px; }
 
 /* 登入 */
-.login-page { align-items: center; justify-content: center; }
-.login { width: 360px; max-width: 100%; }
-.login .panel-body { gap: 14px; }
-.login-lead { margin: 0; color: var(--muted); font-size: 13px; }
+.login-page { align-items: center; justify-content: center; padding-block: 32px; }
+.login-card {
+  width: min(460px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 12px 32px -12px rgba(22, 27, 38, .18), var(--shadow);
+}
+.login { padding: 40px 44px 44px; display: flex; flex-direction: column; gap: 16px; }
+.login h2 { margin: 0; font-size: 22px; font-weight: 700; }
+.login-lead { margin: -8px 0 8px; color: var(--muted); font-size: 13.5px; }
+.login .btn-block { min-height: 46px; margin-top: 6px; font-size: 15px; }
+@media (max-width: 520px) { .login { padding: 28px 24px; } }
 .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; }
 .field input {
   height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 7px;
   background: var(--surface); color: var(--fg); font: 400 14px var(--f-ui);
 }
+.login .field input { height: 46px; font-size: 15px; }
 .field input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
 
 .page {
@@ -307,6 +314,35 @@ tr.r-review { --row-mark: var(--review-bar); } tr.r-reject { --row-mark: var(--r
   background: var(--surface); color: var(--fg); font: 400 13px/1.5 var(--f-ui);
 }
 .review-box textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+/* 人工修正 */
+.fix-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.review-box .field input { height: 36px; font: 400 14px var(--f-mono); font-variant-numeric: tabular-nums; }
+.field small { font-weight: 400; font-size: 12px; color: var(--muted); }
+.review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.review-actions .btn { flex: 1 1 auto; }
+.tag-fix { margin-left: 6px; padding: 0 5px; border-radius: 4px; font: 500 11px/1.6 var(--f-ui); color: var(--accent); background: var(--accent-soft); white-space: nowrap; vertical-align: 1px; }
+.orig { display: block; font: 400 12px var(--f-ui); color: var(--muted); }
+
+/* 桌機：整個工作區剛好一個畫面高，表格和明細各自捲動，不用捲整頁 */
+@media (min-width: 961px) and (min-height: 600px) {
+  body { height: 100vh; height: 100dvh; }
+  #appPage { min-height: 0; overflow: hidden; }
+  .work { min-height: 0; grid-template-columns: 300px minmax(0, 1fr); }
+  .work > .panel, .history { min-height: 0; overflow: hidden; }
+  .work .panel-body { min-height: 0; }
+  .work .drop { min-height: 150px; }
+  .files { max-height: none; flex: 0 1 auto; min-height: 0; }
+  #go { margin-top: auto; flex: none; }
+  .summary, .h-tools, .panel-head { flex: none; }
+  .split { min-height: 0; overflow: auto; }
+  .list > .table-wrap { overflow: visible; }
+  .res-table thead th { position: sticky; top: 0; z-index: 1; }
+}
+@media (min-width: 1280px) and (min-height: 600px) {
+  .split.has-detail { grid-template-columns: minmax(0, 1fr) minmax(400px, 34%); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
+  .split.has-detail > .list, .split.has-detail > .detail { min-height: 0; overflow: auto; }
+  .d-img img { max-height: 260px; }
+}
 @media (prefers-reduced-motion: reduce) { .progress span, .btn, .drop { transition: none; } .progress.is-working { animation: none; } }
 </style>
 </head>
@@ -326,16 +362,16 @@ tr.r-review { --row-mark: var(--review-bar); } tr.r-reject { --row-mark: var(--r
 </header>
 
 <main class="page login-page" id="loginPage" hidden>
-  <form class="panel login" id="loginForm" novalidate>
-    <div class="panel-head"><h2>登入</h2></div>
-    <div class="panel-body">
+  <div class="login-card">
+    <form class="login" id="loginForm" novalidate>
+      <h2>登入</h2>
       <p class="login-lead">輸入管理者提供的帳號和密碼。</p>
       <label class="field">帳號<input id="lgUser" name="username" autocomplete="username" required></label>
       <label class="field">密碼<input id="lgPass" name="password" type="password" autocomplete="current-password" required></label>
       <p class="status is-error" id="lgMsg" aria-live="polite"></p>
       <button class="btn btn-primary btn-block" id="lgGo" type="submit">登入</button>
-    </div>
-  </form>
+    </form>
+  </div>
 </main>
 
 <main class="page" id="appPage">
@@ -555,7 +591,8 @@ tr.r-review { --row-mark: var(--review-bar); } tr.r-reject { --row-mark: var(--r
     var ok = f.route === '自動入庫';
     var h = '<div class="d-head"><h3>' + esc(f.file_name) + '</h3><span class="pill ' + m.pill + '">' + esc(f.route) + '</span></div>';
 
-    h += f._img
+    // 重點欄位放最上面，原圖放在欄位後面
+    var img = f._img
       ? '<div><a class="d-img" href="' + f._img + '" target="_blank" rel="noopener"><img src="' + f._img + '" alt="' + esc(f.file_name) + ' 原圖"></a><p class="d-cap">點圖片可開新分頁看原圖</p></div>'
       : '<p class="d-noimg">' + (current && current._sample ? '範例資料沒有原圖。' : '原圖只在上傳的這個分頁顯示，重新整理後就看不到了。') + '</p>';
 
@@ -571,6 +608,7 @@ tr.r-review { --row-mark: var(--review-bar); } tr.r-reject { --row-mark: var(--r
         '<div><dt>送貨日期</dt><dd>' + (f.delivery_date ? esc(f.delivery_date) : '—') + '</dd></div>' +
         '<div><dt>總價格</dt><dd>' + (money(f.total_price) || '—') + '</dd></div>' +
         '<div><dt>稅金</dt><dd>' + (f.tax == null ? '—' : num(f.tax)) + '</dd></div></dl>';
+      h += img;
 
       if (items.length) {
         var delN = items.filter(function (it) { return it['已刪除'] === true; }).length;
@@ -599,6 +637,8 @@ tr.r-review { --row-mark: var(--review-bar); } tr.r-reject { --row-mark: var(--r
           '<dt>單據總價</dt><dd>' + (total > 0 ? num(total) : '—') + '</dd></dl>' +
           '<p class="d-verdict ' + verdict[0] + '">' + verdict[1] + '</p></div>';
       }
+    } else {
+      h += img;
     }
 
     if (f.intake) {
@@ -885,6 +925,14 @@ tr.r-review { --row-mark: var(--review-bar); } tr.r-reject { --row-mark: var(--r
     };
   }
   function isDone(r) { var v = H.reviews[r.id]; return !!v && v.review_status === '已處理'; }
+  // 人工修正：修正值存在處理狀態表（po_fixed、total_fixed），AI 原本讀到的值保留在結果表
+  function normPo(s) { return String(s == null ? '' : s).normalize('NFKC').replace(/\D/g, ''); }
+  function normMoney(s) { var t = String(s == null ? '' : s).normalize('NFKC').replace(/[,，\s元$]/g, ''); return t === '' ? null : Number(t); }
+  function poFixed(r) { var v = H.reviews[r.id]; return v && v.po_fixed ? String(v.po_fixed) : ''; }
+  function totalFixed(r) { var v = H.reviews[r.id]; return v && v.total_fixed != null && v.total_fixed !== '' ? Number(v.total_fixed) : null; }
+  function effPo(r) { return poFixed(r) || r.PO_NO || ''; }
+  function effTotal(r) { var t = totalFixed(r); return t != null ? t : r.total_price; }
+  var FIX_TAG = '<span class="tag-fix">已修正</span>';
   function isTodo(r) { return r.route !== '自動入庫' && !isDone(r); }
 
   // 範例資料（網址加 ?demo 時）：沿用上傳頁的範例單據
@@ -898,7 +946,7 @@ tr.r-review { --row-mark: var(--review-bar); } tr.r-reject { --row-mark: var(--r
       (f.items || []).forEach(function (it) { items.push({ batch_id: batch, file_name: f.file_name, Items: it['項目'], Deleted: it['已刪除'] === true }); });
     });
     return { _sample: true, results: results, items: items,
-      reviews: [{ result_id: 194, review_status: '已處理', reviewed_at: new Date(now - 3600e3).toISOString(), review_note: '已和供應商確認採購單號為 5100012006' }] };
+      reviews: [{ result_id: 194, review_status: '已處理', reviewed_at: new Date(now - 3600e3).toISOString(), review_note: '已和供應商確認採購單號', po_fixed: '5100012006', total_fixed: null }] };
   }
 
   function hBase() {
@@ -907,7 +955,7 @@ tr.r-review { --row-mark: var(--review-bar); } tr.r-reject { --row-mark: var(--r
     return H.results.filter(function (r) {
       if (from && new Date(r.createdAt).getTime() < from) return false;
       if (!q) return true;
-      return [r.PO_NO, r.file_name, r.batch_id].some(function (s) { return String(s || '').toLowerCase().indexOf(q) !== -1; });
+      return [r.PO_NO, poFixed(r), r.file_name, r.batch_id].some(function (s) { return String(s || '').toLowerCase().indexOf(q) !== -1; });
     });
   }
 
@@ -919,8 +967,8 @@ tr.r-review { --row-mark: var(--review-bar); } tr.r-reject { --row-mark: var(--r
       '<td class="h-time mono">' + esc(fmtTime(r.createdAt)) + '<small>' + esc(r.batch_id) + '</small></td>' +
       '<td class="c-status"><span class="pill ' + m.pill + '">' + esc(r.route) + '</span></td>' +
       '<td class="c-file" title="' + esc(r.file_name) + '"><span class="file">' + esc(r.file_name) + '</span></td>' +
-      '<td class="c-po mono">' + (r.PO_NO ? esc(r.PO_NO) : '<span class="dim">—</span>') + '</td>' +
-      '<td class="c-total num mono">' + (money(r.total_price) || '<span class="dim">—</span>') + '</td>' +
+      '<td class="c-po mono">' + (effPo(r) ? esc(effPo(r)) : '<span class="dim">—</span>') + (poFixed(r) ? FIX_TAG : '') + '</td>' +
+      '<td class="c-total num mono">' + (money(effTotal(r)) || '<span class="dim">—</span>') + (totalFixed(r) != null ? FIX_TAG : '') + '</td>' +
       '<td>' + rv + '</td></tr>';
   }
 
@@ -935,8 +983,10 @@ tr.r-review { --row-mark: var(--review-bar); } tr.r-reject { --row-mark: var(--r
     h += '<dl class="d-fields">' +
       '<div><dt>上傳時間</dt><dd>' + esc(fmtTime(r.createdAt, true)) + '</dd></div>' +
       '<div><dt>批次</dt><dd>' + esc(r.batch_id || '—') + '</dd></div>' +
-      '<div><dt>採購單號</dt><dd>' + (r.PO_NO ? esc(r.PO_NO) : '—') + '</dd></div>' +
-      '<div><dt>總價格</dt><dd>' + (money(r.total_price) || '—') + '</dd></div></dl>';
+      '<div><dt>採購單號</dt><dd>' + (effPo(r) ? esc(effPo(r)) : '—') +
+        (poFixed(r) ? FIX_TAG + '<span class="orig">AI 讀到：' + esc(r.PO_NO || '—') + '</span>' : '') + '</dd></div>' +
+      '<div><dt>總價格</dt><dd>' + (money(effTotal(r)) || '—') +
+        (totalFixed(r) != null ? FIX_TAG + '<span class="orig">AI 讀到：' + (money(r.total_price) || '—') + '</span>' : '') + '</dd></div></dl>';
 
     var items = H.items[r.batch_id + '\n' + r.file_name] || [];
     if (items.length) {
@@ -955,14 +1005,22 @@ tr.r-review { --row-mark: var(--review-bar); } tr.r-reject { --row-mark: var(--r
         '<dt>有 5100 採購單號的機率</dt><dd>' + (r.po_p != null ? esc(r.po_p) + '%' : '—') + '</dd></dl></div>';
     }
 
+    // 人工處理：可以修正採購單號、總價，加上備註後標記為已處理
     if (!ok) {
       var v = H.reviews[r.id] || {}, done = v.review_status === '已處理';
-      h += '<div class="review-box"><p class="d-sec">處理狀態</p>' +
+      var t = effTotal(r);
+      h += '<div class="review-box"><p class="d-sec">人工處理</p>' +
         '<p class="rv-state">' + (done
           ? '<span class="rv rv-done">已處理</span>' + (v.reviewed_at ? '<span class="dim">　' + esc(fmtTime(v.reviewed_at, true)) + '</span>' : '')
           : '<span class="rv rv-todo">未處理</span>') + '</p>' +
-        '<label class="field">備註<textarea id="rvNote" maxlength="200" rows="2" placeholder="例如：已請供應商補上採購單號">' + esc(v.review_note || '') + '</textarea></label>' +
-        '<button class="btn ' + (done ? 'btn-secondary' : 'btn-primary') + '" id="rvGo" type="button" data-status="' + (done ? '未處理' : '已處理') + '">' + (done ? '改回未處理' : '標記為已處理') + '</button>' +
+        '<div class="fix-grid">' +
+          '<label class="field">採購單號<input id="fxPo" inputmode="numeric" maxlength="16" autocomplete="off" value="' + esc(effPo(r)) + '" placeholder="5100 開頭 10 碼"></label>' +
+          '<label class="field">總價<input id="fxTotal" inputmode="decimal" autocomplete="off" value="' + (Number(t) > 0 ? esc(t) : '') + '" placeholder="例如 9108"></label>' +
+        '</div>' +
+        '<label class="field">備註<textarea id="rvNote" maxlength="200" rows="2" placeholder="例如：已對照紙本，單號第 8 碼是 7">' + esc(v.review_note || '') + '</textarea></label>' +
+        '<div class="review-actions">' + (done
+          ? '<button class="btn btn-primary rv-btn" type="button" data-status="已處理">儲存修改</button><button class="btn btn-secondary rv-btn" type="button" data-status="未處理">改回未處理</button>'
+          : '<button class="btn btn-primary rv-btn" type="button" data-status="已處理">儲存並標記為已處理</button>') + '</div>' +
         '<p class="status" id="rvMsg" aria-live="polite"></p></div>';
     }
     return h;
@@ -1025,31 +1083,43 @@ tr.r-review { --row-mark: var(--review-bar); } tr.r-reject { --row-mark: var(--r
 
   // 標記已處理／改回未處理
   $('hDetail').addEventListener('click', function (e) {
-    var b = e.target.closest('#rvGo');
+    var b = e.target.closest('.rv-btn');
     if (!b || !H || hSelected == null) return;
     var id = hSelected, status = b.dataset.status, note = $('rvNote').value.trim().slice(0, 200);
-    var name = (H.results.filter(function (x) { return x.id === id; })[0] || {}).file_name || '';
-    b.disabled = true; $('rvMsg').classList.remove('is-error'); $('rvMsg').textContent = '儲存中…';
+    var r = H.results.filter(function (x) { return x.id === id; })[0] || {};
+    var msg = $('rvMsg');
+    var po = normPo($('fxPo').value), total = normMoney($('fxTotal').value);
+    msg.classList.add('is-error');
+    if (po && !/^5100\d{6}$/.test(po)) { msg.textContent = '採購單號要是 5100 開頭的 10 碼數字。'; $('fxPo').focus(); return; }
+    if (total != null && !(isFinite(total) && total >= 0)) { msg.textContent = '總價要是 0 以上的數字。'; $('fxTotal').focus(); return; }
+    // 和 AI 讀到的一樣就不算修正
+    var poFix = po && po !== normPo(r.PO_NO) ? po : '';
+    var totalFix = total != null && total !== Number(r.total_price) ? total : null;
+    var btns = document.querySelectorAll('#hDetail .rv-btn');
+    btns.forEach(function (x) { x.disabled = true; });
+    msg.classList.remove('is-error'); msg.textContent = '儲存中…';
+    var body = { id: id, status: status, note: note, po_fixed: poFix, total_fixed: totalFix };
     var job = ENDPOINT
       ? fetch(REVIEW_API, {
           method: 'POST',
           headers: { Authorization: AUTH, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: id, status: status, note: note })
-        }).then(function (r) {
-          if (r.status === 401) throw authError();
-          if (!r.ok) throw new Error('伺服器回應 ' + r.status);
-          return r.json();
+          body: JSON.stringify(body)
+        }).then(function (res) {
+          if (res.status === 401) throw authError();
+          if (res.status === 400) throw new Error('資料格式不正確');
+          if (!res.ok) throw new Error('伺服器回應 ' + res.status);
+          return res.json();
         })
       : new Promise(function (res) { setTimeout(res, 300); });
     job.then(function () {
-      H.reviews[id] = { result_id: id, review_status: status, reviewed_at: status === '已處理' ? new Date().toISOString() : null, review_note: note };
+      H.reviews[id] = { result_id: id, review_status: status, reviewed_at: status === '已處理' ? new Date().toISOString() : null, review_note: note, po_fixed: poFix, total_fixed: totalFix };
       renderHistory();
-      $('hMeta').textContent += ' · 「' + name + '」已' + (status === '已處理' ? '標記為已處理' : '改回未處理');
+      $('hMeta').textContent += ' · 「' + (r.file_name || '') + '」' + (status === '已處理' ? '已儲存並標記為已處理' : '已改回未處理');
     }).catch(function (err) {
       if (err.auth) { saveAuth(''); showLogin('登入已失效，請重新登入。'); return; }
-      b.disabled = false;
-      $('rvMsg').classList.add('is-error');
-      $('rvMsg').textContent = '儲存失敗（' + (err instanceof TypeError ? '連不到辨識服務' : err.message) + '），請再試一次。';
+      btns.forEach(function (x) { x.disabled = false; });
+      msg.classList.add('is-error');
+      msg.textContent = '儲存失敗（' + (err instanceof TypeError ? '連不到辨識服務' : err.message) + '），請再試一次。';
     });
   });
 
