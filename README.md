@@ -53,8 +53,7 @@ n8n 工作流程
 |---|---|
 | `web/index.html` | 上傳頁面 |
 | `workflows/ocr-demo.dev.json` | n8n 工作流程（可直接匯入 n8n） |
-| `workflows/original/` | 最初的單張 OCR 工作流程 |
-| `workflows/` 其他檔案 | 開發過程中的版本與實驗 |
+| `workflows/ocr-demo-process-document.dev.json` | Decision 與 OCR 節點的原始設定，`build-workflow.mjs` 會從這裡複製 |
 | `scripts/build-workflow.mjs` | 產生 `workflows/ocr-demo.dev.json` |
 | `scripts/deploy-workflow.mjs` | 透過 n8n API 更新工作流程 |
 | `.github/workflows/pages.yml` | 把 `web/` 部署到 GitHub Pages |
