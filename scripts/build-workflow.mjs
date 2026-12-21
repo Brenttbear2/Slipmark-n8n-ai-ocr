@@ -1,4 +1,4 @@
-// 產生「OCR Demo: 單據批次辨識」的工作流程 JSON → workflows/ocr-demo.dev.json
+// 產生「OCR Demo系統-Slipmark 單準」的工作流程 JSON → workflows/ocr-demo.dev.json
 // 用法（在專案根目錄）：node scripts/build-workflow.mjs
 //
 // - 單一工作流程，不用子流程、不用 Code 節點。
@@ -476,6 +476,6 @@ const nodeGroups = GROUPS.map(([name, description, members]) => ({
   nodeIds: members.map((m) => { const n = nodes.find((x) => x.name === label(m)); if (!n) throw new Error('group member missing: ' + m); return n.id; }),
 }));
 
-const wf = { name: 'OCR Demo: 單據批次辨識', nodes, connections, nodeGroups, settings: { executionOrder: 'v1' } };
+const wf = { name: 'OCR Demo系統-Slipmark 單準', nodes, connections, nodeGroups, settings: { executionOrder: 'v1' } };
 fs.writeFileSync(path.join(root, 'workflows/ocr-demo.dev.json'), JSON.stringify(wf, null, 2) + '\n');
 console.log(`written workflows/ocr-demo.dev.json: ${nodes.length} nodes (${nodes.filter((n) => !n.type.endsWith('stickyNote')).length} without sticky notes), ${nodeGroups.length} groups`);

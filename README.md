@@ -8,8 +8,8 @@
 
 AI OCR for supplier delivery slips, built with n8n. Batch-upload photos, extract the PO number, line items and totals, and route each slip to auto-intake or manual review.
 
-- **免登入看範例**：https://brenttbear2.github.io/n8n-ai-ocr/?demo （虛構資料，不會實際辨識）
-- **展示網站**：https://brenttbear2.github.io/n8n-ai-ocr/ （需要帳號，僅供展示）
+- **免登入看範例**：https://brenttbear2.github.io/Slipmark-n8n-ai-ocr/?demo （虛構資料，不會實際辨識）
+- **展示網站**：https://brenttbear2.github.io/Slipmark-n8n-ai-ocr/ （需要帳號，僅供展示）
 
 ## 畫面
 

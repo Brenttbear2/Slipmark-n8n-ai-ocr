@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Slipmark 單準</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='12' y='2' width='17' height='20' rx='3.5' fill='%23EE9CA7'/%3E%3Crect x='7.5' y='5.5' width='17' height='20' rx='3.5' fill='%23F4CF6B'/%3E%3Crect x='3' y='9' width='17' height='20' rx='3.5' fill='%23155E75'/%3E%3Cpath d='M7.5 19.5l4 4L23 10.5' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-<!-- 上傳頁面（靜態網頁，部署在 GitHub Pages）。後端是 n8n 工作流程「OCR Demo: 單據批次辨識」的 Webhook API。 -->
+<!-- 上傳頁面（靜態網頁，部署在 GitHub Pages）。後端是 n8n 工作流程「OCR Demo系統-Slipmark 單準」的 Webhook API。 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap">
@@ -595,7 +595,7 @@ td.c-chk { cursor: default; }
 
 <script>
 (function () {
-  // 後端：n8n 工作流程「OCR Demo: 單據批次辨識」。GET 檢查帳密，POST 上傳照片（兩者都用 Basic Auth）。
+  // 後端：n8n 工作流程「OCR Demo系統-Slipmark 單準」。GET 檢查帳密，POST 上傳照片（兩者都用 Basic Auth）。
   var API = 'https://test-attempt-1.tail7a036d.ts.net/webhook/ocr-demo';
   // 網址加上 ?demo 時不連 n8n，顯示範例資料（調整畫面用）
   var ENDPOINT = /[?&]demo(=|&|$)/.test(location.search) ? '' : API;

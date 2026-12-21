@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const DEFAULT_ID = '9nvCBw30PdFMa9Uo'; // OCR Demo: 單據批次辨識
+const DEFAULT_ID = '9nvCBw30PdFMa9Uo'; // OCR Demo系統-Slipmark 單準
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const id = process.argv[2] || DEFAULT_ID;
 
