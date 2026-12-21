@@ -218,7 +218,7 @@ body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--f-
 .seg b { font-family: var(--f-mono); font-weight: 500; margin-left: 4px; }
 
 /* 結果篩選：每個結果一顆按鈕（色點 + 張數），數量 0 的變淡 */
-.seg .st { display: inline-block; margin-right: 6px; vertical-align: -1px; }
+.seg .st { display: inline-block; margin-right: 6px; vertical-align: -2px; }
 .seg button[disabled] { opacity: .4; cursor: default; }
 .rate { font-family: var(--f-ui); color: var(--fg); font-weight: 500; }
 /* 結果區：左邊表格，右邊是選取單據的明細（寬螢幕並排，窄螢幕明細排在表格下方） */
@@ -667,16 +667,16 @@ td.c-chk { cursor: default; }
 
   // 資料表裡的值仍是「自動入庫」，畫面上一律顯示「已存檔」
   function label(route) { return route === '自動入庫' ? '已存檔' : (META[route] ? route : '失敗'); }
-  // 狀態圖示：形狀各不相同（圓、三角、叉、菱形），分不出顏色也能辨認
+  // 狀態圖示：單一圖形，和 logo 一樣是圓角與粗圓頭線條；形狀各不相同（圓、三角、叉、菱形），分不出顏色也能辨認
   var ICON = {
-    '自動入庫': '<circle cx="8" cy="8" r="6" fill="var(--ok)"/>',
-    '待覆核': '<path d="M8 1.8 15 14.2H1z" fill="var(--review-bar)"/>',
-    '退回': '<path d="M3 3l10 10M13 3 3 13" stroke="var(--reject)" stroke-width="2.6" stroke-linecap="round"/>',
-    '失敗': '<path d="M8 1.5 14.5 8 8 14.5 1.5 8z" fill="var(--fail-bar)"/>'
+    '自動入庫': '<circle cx="10" cy="10" r="7.2" fill="#2A9562"/>',
+    '待覆核': '<path d="M10 4.6L16.6 15.6H3.4z" fill="#F0B93A" stroke="#F0B93A" stroke-width="3.2"/>',
+    '退回': '<path d="M5 5l10 10M15 5L5 15" fill="none" stroke="#D5523F" stroke-width="3.4"/>',
+    '失敗': '<path d="M10 4.2l5.8 5.8-5.8 5.8L4.2 10z" fill="#8995A6" stroke="#8995A6" stroke-width="3"/>'
   };
   function icon(route, size) {
-    var r = ICON[route] ? route : '失敗', z = size || 16;
-    return '<svg class="st" width="' + z + '" height="' + z + '" viewBox="0 0 16 16" role="img" aria-label="' + label(r) + '"><title>' + label(r) + '</title>' + ICON[r] + '</svg>';
+    var r = ICON[route] ? route : '失敗', z = size || 20;
+    return '<svg class="st" width="' + z + '" height="' + z + '" viewBox="0 0 20 20" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="' + label(r) + '"><title>' + label(r) + '</title>' + ICON[r] + '</svg>';
   }
   var $ = function (id) { return document.getElementById(id); };
   // selected：目前明細面板顯示哪一張（檔案在批次中的順序 _i）
@@ -691,6 +691,8 @@ td.c-chk { cursor: default; }
   function money(n) { return Number(n) > 0 ? Number(n).toLocaleString('zh-TW') : ''; }
   function num(n) { return (Number(n) || 0).toLocaleString('zh-TW'); }
   function kb(b) { return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+  // 原因文字：n8n 回傳的原因帶有規則代碼（R1～R3，說明見 README），畫面上只顯示文字
+  function reasonText(reason) { return String(reason || '').replace(/R\d\s*/g, ''); }
   function hintFor(reason) {
     var out = [];
     HINTS.forEach(function (h) { if (reason.indexOf(h[0]) !== -1) out.push(h[1]); });
@@ -702,7 +704,7 @@ td.c-chk { cursor: default; }
     var ok = f.route === '自動入庫';
     var reason = String(f.reason || '').replace(/：.*$/, '');
     var why = ok ? '<span class="dim">—</span>'
-      : '<div class="why"><span class="code">' + esc(reason || '需要確認') + '</span><span class="act">' + esc(hintFor(String(f.reason || '')) || '請檢查這張單據。') + '</span></div>';
+      : '<div class="why"><span class="code">' + esc(reasonText(reason) || '需要確認') + '</span><span class="act">' + esc(hintFor(String(f.reason || '')) || '請檢查這張單據。') + '</span></div>';
     return '<tr class="' + (ok ? '' : 'needs ') + m.row + '" data-i="' + f._i + '" tabindex="0" aria-selected="' + (f._i === selected) + '">' +
       '<td class="c-status">' + icon(f.route) + '</td>' +
       '<td class="c-file" title="' + esc(f.file_name) + '"><span class="file">' + esc(f.file_name) + '</span></td>' +
@@ -716,7 +718,7 @@ td.c-chk { cursor: default; }
   function detailHtml(f) {
     var m = META[f.route] || META['失敗'];
     var ok = f.route === '自動入庫';
-    var h = '<div class="d-head"><h3>' + esc(f.file_name) + '</h3><span class="d-st">' + icon(f.route, 14) + label(f.route) + '</span></div>';
+    var h = '<div class="d-head"><h3>' + esc(f.file_name) + '</h3><span class="d-st">' + icon(f.route, 16) + label(f.route) + '</span></div>';
 
     // 重點欄位放最上面，原圖放在欄位後面
     var img = f._img
@@ -725,7 +727,7 @@ td.c-chk { cursor: default; }
 
     if (!ok) {
       var cls = f.route === '退回' ? ' is-reject' : f.route === '失敗' ? ' is-fail' : '';
-      h += '<div class="d-alert' + cls + '"><b>' + esc(f.reason || '需要確認') + '</b>' + esc(hintFor(String(f.reason || '')) || '請檢查這張單據。') + '</div>';
+      h += '<div class="d-alert' + cls + '"><b>' + esc(reasonText(f.reason) || '需要確認') + '</b>' + esc(hintFor(String(f.reason || '')) || '請檢查這張單據。') + '</div>';
     }
 
     var items = Array.isArray(f.items) ? f.items : [];
@@ -827,7 +829,7 @@ td.c-chk { cursor: default; }
 
     // 篩選按鈕：全部＋四種結果（需處理的排前面）
     var opts = [['all', '全部', n, '']].concat(['待覆核', '退回', '失敗', '自動入庫'].map(function (r) {
-      return [r, label(r), cnt(r), icon(r, 12)];
+      return [r, label(r), cnt(r), icon(r, 14)];
     }));
     if (filter !== 'all' && !cnt(filter)) filter = 'all';
     $('resSeg').innerHTML = opts.map(function (o) {
@@ -1108,10 +1110,10 @@ td.c-chk { cursor: default; }
   function hDetailHtml(r) {
     var m = META[r.route] || META['失敗'];
     var ok = r.route === '自動入庫';
-    var h = '<div class="d-head"><h3>' + esc(r.file_name) + '</h3><span class="d-st">' + icon(r.route, 14) + label(r.route) + '</span></div>';
+    var h = '<div class="d-head"><h3>' + esc(r.file_name) + '</h3><span class="d-st">' + icon(r.route, 16) + label(r.route) + '</span></div>';
     if (!ok) {
       var cls = r.route === '退回' ? ' is-reject' : r.route === '失敗' ? ' is-fail' : '';
-      h += '<div class="d-alert' + cls + '"><b>' + esc(r.reason || '需要確認') + '</b>' + esc(hintFor(String(r.reason || '')) || '請檢查這張單據。') + '</div>';
+      h += '<div class="d-alert' + cls + '"><b>' + esc(reasonText(r.reason) || '需要確認') + '</b>' + esc(hintFor(String(r.reason || '')) || '請檢查這張單據。') + '</div>';
     }
     h += '<dl class="d-fields">' +
       '<div><dt>上傳時間</dt><dd>' + esc(fmtTime(r.createdAt, true)) + '</dd></div>' +
