@@ -1,10 +1,27 @@
-# 送貨單 AI 辨識（n8n AI OCR Demo）
+![Slipmark 單準：讓每張單據都對得上](assets/banner.png)
+
+# Slipmark 單準
+
+**讓每張單據都對得上。** 送貨單 AI 辨識與核對（n8n AI OCR Demo）
 
 用 n8n 與 AI 辨識進貨送貨單：一次上傳多張照片，自動讀出採購單號、品項與金額，並判斷每張單據可以直接存檔，還是需要人工覆核。
 
 AI OCR for supplier delivery slips, built with n8n. Batch-upload photos, extract the PO number, line items and totals, and route each slip to auto-intake or manual review.
 
-**展示網站**：https://brenttbear2.github.io/n8n-ai-ocr/ （需要帳號，僅供展示）
+- **免登入看範例**：https://brenttbear2.github.io/n8n-ai-ocr/?demo （虛構資料，不會實際辨識）
+- **展示網站**：https://brenttbear2.github.io/n8n-ai-ocr/ （需要帳號，僅供展示）
+
+## 畫面
+
+**上傳辨識**：左邊上傳照片，中間列出每張單據的結果，右邊是品項明細與金額核對。
+
+![上傳辨識畫面](assets/screenshot-upload.png)
+
+| 歷史紀錄：修正單號與總價、標記已處理 | 登入頁 |
+|---|---|
+| ![歷史紀錄畫面](assets/screenshot-history.png) | ![登入頁](assets/screenshot-login.png) |
+
+<sub>截圖中的檔名、單號與金額都是虛構的範例資料。</sub>
 
 ## 功能
 
@@ -51,7 +68,8 @@ n8n 工作流程
 
 | 路徑 | 說明 |
 |---|---|
-| `web/index.html` | 上傳頁面 |
+| `web/index.html` | 網頁（登入、上傳辨識、歷史紀錄） |
+| `assets/` | logo、橫幅與 README 用的截圖 |
 | `workflows/ocr-demo.dev.json` | n8n 工作流程（可直接匯入 n8n） |
 | `workflows/ocr-demo-process-document.dev.json` | Decision 與 OCR 節點的原始設定，`build-workflow.mjs` 會從這裡複製 |
 | `scripts/build-workflow.mjs` | 產生 `workflows/ocr-demo.dev.json` |
@@ -60,7 +78,7 @@ n8n 工作流程
 
 ## API
 
-工作流程提供四支 API，都使用 Basic Auth：
+工作流程提供五支 API，都使用 Basic Auth：
 
 - `GET /webhook/ocr-demo`：檢查帳密，正確回 `{ "ok": true }`
 - `POST /webhook/ocr-demo`：上傳照片（multipart，每張照片一個檔案）。以串流回應，每行一段 JSON：每辨識完一張回傳一段 `{ type: "progress", done, total, file }`，最後一段是 `{ type: "result", batch_id, files[] }`
@@ -75,6 +93,16 @@ n8n 工作流程
 3. 把 `web/` 放到任何靜態網站服務（例如 GitHub Pages）
 
 網址加上 `?demo` 會顯示範例資料，不需要連到 n8n。
+
+## 品牌
+
+<img src="assets/logo.svg" width="72" alt="Slipmark logo">
+
+名稱來自 slip（單據）與 mark（打勾）。Logo 是送貨單常見的三聯單，白、黃、紅三聯疊在一起，一個勾劃過三聯，代表每一聯都對得上。淺色背景用青色版，深色背景用白色版。
+
+| 青 `#155E75` | 深青 `#0C3A48` | 黃聯 `#F4CF6B` | 紅聯 `#EE9CA7` |
+|---|---|---|---|
+| 主色、按鈕 | 標題列與登入頁漸層 | 待處理數量 | logo 與插畫 |
 
 ## 限制
 

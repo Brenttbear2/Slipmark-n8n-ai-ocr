@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="128" height="128" role="img" aria-label="Slipmark">
+  <rect fill="#EE9CA7" x="12" y="2" width="17" height="20" rx="3.5"/>
+  <rect fill="#F4CF6B" x="7.5" y="5.5" width="17" height="20" rx="3.5"/>
+  <rect fill="#155E75" x="3" y="9" width="17" height="20" rx="3.5"/>
+  <path fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M7.5 19.5l4 4L23 10.5"/>
+</svg>
