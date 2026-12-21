@@ -319,9 +319,8 @@ th.num { text-align: right; }
 }
 .tabs button:hover { background: rgba(255, 255, 255, .14); }
 .tabs button[aria-selected="true"] { background: #fff; color: #155E75; box-shadow: 0 6px 16px -8px rgba(4, 28, 36, .55); }
-.tabs .tab-count { color: #6B3F00; background: #F4CF6B; }
-.tab-count { background: var(--on-accent); color: var(--accent); }
-.tab-count { font: 500 12px/1 var(--f-mono); color: var(--review); background: var(--review-soft); border-radius: 999px; padding: 3px 7px; }
+.tab-count { font: 500 12px/1 var(--f-mono); border-radius: 999px; padding: 3px 7px; color: #fff; background: rgba(255, 255, 255, .2); }
+.tabs button[aria-selected="true"] .tab-count { color: #155E75; background: #E2EFF2; }
 
 /* 歷史紀錄 */
 .history { flex: 1; }
@@ -431,7 +430,7 @@ td.c-chk { cursor: default; }
     <span class="bar-env">Demo</span>
     <nav class="tabs" role="tablist" aria-label="功能">
       <button type="button" role="tab" id="tabUpload" aria-selected="true" aria-controls="viewUpload"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"></path><path d="M7 9l5-5 5 5"></path><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"></path></svg>上傳辨識</button>
-      <button type="button" role="tab" id="tabHistory" aria-selected="false" aria-controls="viewHistory"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg>歷史紀錄<b class="tab-count" id="histCount" title="待處理的單據" hidden></b></button>
+      <button type="button" role="tab" id="tabHistory" aria-selected="false" aria-controls="viewHistory"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg>歷史紀錄<b class="tab-count" id="histCount" title="單據總數" hidden></b></button>
     </nav>
     <div class="bar-user" id="barUser" hidden>
       <span id="whoami"></span>
@@ -995,7 +994,7 @@ td.c-chk { cursor: default; }
         render({ batch_id: data.batch_id, seconds: data.seconds, files: files }, false);
         picked = []; drawFiles();
         setStatus('辨識完成。點表格中的單據可查看明細。');
-        hStale = true; loadHistory(); // 更新「歷史紀錄」分頁上的待處理數
+        hStale = true; loadHistory(); // 更新「歷史紀錄」分頁上的單據總數
       }
       go.disabled = !picked.length;
       go.textContent = picked.length ? '開始辨識 ' + picked.length + ' 張' : '開始辨識';
@@ -1177,8 +1176,7 @@ td.c-chk { cursor: default; }
     var base = hBase(), cnt = { all: base.length, todo: 0, done: 0, ok: 0 };
     base.forEach(function (r) { if (r.route === '自動入庫') cnt.ok++; else if (isDone(r)) cnt.done++; else cnt.todo++; });
     $('hnAll').textContent = cnt.all; $('hnTodo').textContent = cnt.todo; $('hnDone').textContent = cnt.done; $('hnOk').textContent = cnt.ok;
-    var todoAll = H.results.filter(isTodo).length;
-    $('histCount').textContent = todoAll; $('histCount').hidden = !todoAll;
+    $('histCount').textContent = H.results.length; $('histCount').hidden = !H.results.length;
     $('hSampleTag').hidden = !H.sample;
     $('hMeta').textContent = '共 ' + H.results.length + ' 張 · 更新於 ' + fmtTime(H.loadedAt).slice(6);
 
@@ -1369,7 +1367,7 @@ td.c-chk { cursor: default; }
     $('barUser').hidden = !ENDPOINT;
     $('whoami').textContent = savedUser();
     showTab(location.hash === '#history' ? 'history' : 'upload');
-    if (!H) loadHistory(); // 先讀一次，分頁上才有待處理數
+    if (!H) loadHistory(); // 先讀一次，分頁上才有單據總數
   }
   $('loginForm').addEventListener('submit', function (ev) {
     ev.preventDefault();
