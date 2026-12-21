@@ -6,6 +6,9 @@
 # 設計文件不進版控
 docs/
 
+# 更新紀錄只留在本機，正式紀錄看 git log
+CHANGELOG.md
+
 # 測試用單據圖片（含真實資料時不要進版控）
 samples/private/
 
