@@ -267,6 +267,7 @@ td { padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: to
 .d-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 0; }
 .d-fields dt { font-size: 12px; color: var(--muted); }
 .d-fields dd { margin: 0; font-family: var(--f-mono); font-size: 14px; font-variant-numeric: tabular-nums; }
+.d-fields dd.txt { font-family: inherit; }
 .d-items { font-size: 13px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .d-items table th, .d-items table td { padding: 6px 10px; }
 .d-items tbody tr:last-child td { border-bottom: none; }
@@ -619,6 +620,7 @@ td.c-chk { cursor: default; }
     files: [
       { file_name: '送貨單-01.jpg', route: '自動入庫', reason: '', PO_NO: '5100012001', total_price: 15750, deleted_items: 1,
         delivery_date: '2026/11/20', tax: 750, line_sum: 16400, line_sum_active: 15000, intake: '進貨單據', intake_p: 98.2, po_p: 96.5,
+        vendor: '晨光乳品有限公司', doc_type: '送貨單', po_check: '相符', po_vendor: '晨光乳品有限公司', skill: 'delivery v1',
         items: [
           { '項目': '鮮奶 936ml', '單價': 85, '數量': 120, '單位': '瓶', '已刪除': false },
           { '項目': '優格 400g', '單價': 60, '數量': 80, '單位': '盒', '已刪除': false },
@@ -626,11 +628,16 @@ td.c-chk { cursor: default; }
         ] },
       { file_name: '送貨單-02.jpg', route: '待覆核', reason: 'R3 必填欄位缺漏', PO_NO: '5100012345', total_price: 0, deleted_items: 0,
         delivery_date: '', tax: 0, line_sum: 3780, line_sum_active: 3780, intake: '進貨單據', intake_p: 95, po_p: 92.3,
+        vendor: '潔白紙業', doc_type: '出貨單', po_check: '相符', po_vendor: '潔白紙業股份有限公司', skill: 'delivery v1',
         items: [{ '項目': '衛生紙 12 串', '單價': 189, '數量': 20, '單位': '串', '已刪除': false }] },
       { file_name: '送貨單-03.png', route: '自動入庫', reason: '', PO_NO: '5100012002', total_price: 2810, deleted_items: 0 },
-      { file_name: '送貨單-04.jpg', route: '自動入庫', reason: '', PO_NO: '5100012003', total_price: 4080, deleted_items: 0 },
+      { file_name: '送貨單-04.jpg', route: '待覆核', reason: 'R5 供應商與採購單不符', PO_NO: '5100012003', total_price: 4080, deleted_items: 0,
+        delivery_date: '2026/11/20', tax: 0, line_sum: 4080, line_sum_active: 4080, intake: '進貨單據', intake_p: 97.3, po_p: 93.6,
+        vendor: '綠田蔬果行', doc_type: '送貨單', po_check: '供應商不符', po_vendor: '大同農產有限公司', skill: 'delivery v1',
+        items: [{ '項目': '櫛瓜', '單價': 1360, '數量': 3, '單位': '箱', '已刪除': false }] },
       { file_name: '送貨單-05.jpg', route: '待覆核', reason: 'R2 金額加總不符', PO_NO: '5100012004', total_price: 9350, deleted_items: 2,
         delivery_date: '2026/11/19', tax: 444, line_sum: 11520, line_sum_active: 8880, intake: '進貨單據', intake_p: 91.4, po_p: 88,
+        vendor: '清泉飲料股份有限公司', doc_type: '銷貨單', po_check: '相符', po_vendor: '清泉飲料股份有限公司', skill: 'delivery v1',
         items: [
           { '項目': '礦泉水 600ml', '單價': 12, '數量': 240, '單位': '瓶', '已刪除': false },
           { '項目': '運動飲料', '單價': 25, '數量': 120, '單位': '瓶', '已刪除': false },
@@ -640,7 +647,10 @@ td.c-chk { cursor: default; }
         ] },
       { file_name: '送貨單-06.jpg', route: '自動入庫', reason: '', PO_NO: '5100012005', total_price: 1260, deleted_items: 0 },
       { file_name: '送貨單-07.jpg', route: '待覆核', reason: 'R1 採購單編號格式不符', PO_NO: '510001200', total_price: 6720, deleted_items: 0 },
-      { file_name: '送貨單-08.png', route: '自動入庫', reason: '', PO_NO: '5100012007', total_price: 22400, deleted_items: 1 },
+      { file_name: '估價單-08.png', route: '待覆核', reason: 'R4 查無此採購單；字跡存疑：採購單編號第 7 碼有塗改', PO_NO: '5100412007', total_price: 22400, deleted_items: 0,
+        delivery_date: '2026/11/18', tax: 0, line_sum: 22400, line_sum_active: 22400, intake: '進貨單據', intake_p: 93.8, po_p: 71.2,
+        vendor: '', doc_type: '估價單', po_check: '查無採購單', po_vendor: '', skill: 'quote v1',
+        items: [{ '項目': '業務用白米 30kg', '單價': 1120, '數量': 20, '單位': '包', '已刪除': false }] },
       { file_name: '商品照片.jpg', route: '退回', reason: '非進貨單據', PO_NO: '', total_price: 0, deleted_items: 0, intake: '非進貨單據', intake_p: 97.1, po_p: 3.2 },
       { file_name: '掃描檔.jpg', route: '失敗', reason: '圖片無法讀取，檔案可能損毀：Unsupported image type', PO_NO: '', total_price: 0, deleted_items: 0 }
     ]
@@ -650,6 +660,11 @@ td.c-chk { cursor: default; }
     ['R1', '確認單據上 5100 開頭的 10 碼採購單號清楚可見。'],
     ['R2', '品項加總與總價不符，檢查是否有劃掉或手改的金額。'],
     ['R3', '採購單號或總價格未讀到，請拍下完整單據後重新上傳。'],
+    ['R4', '採購單清單裡沒有這個號碼，請對照單據確認有沒有讀錯。'],
+    ['R5', '單據上的供應商和採購單不同，請確認採購單號或供應商。'],
+    ['採購單查詢失敗', '採購單清單暫時查不到，請人工確認採購單號。'],
+    ['字跡存疑', '有字跡看不清楚，請對照紙本。'],
+    ['沒有符合的 skill', '沒有適合這種單據的讀取規則，請人工確認內容。'],
     ['單據類型不確定', '確認這張是送貨單。'],
     ['Decision 呼叫失敗', '單據檢查服務未回應，請人工確認一次。'],
     ['OCR 擷取失敗', '讀不出內容，請重新拍攝清楚的照片。'],
@@ -690,12 +705,42 @@ td.c-chk { cursor: default; }
   function money(n) { return Number(n) > 0 ? Number(n).toLocaleString('zh-TW') : ''; }
   function num(n) { return (Number(n) || 0).toLocaleString('zh-TW'); }
   function kb(b) { return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
-  // 原因文字：n8n 回傳的原因帶有規則代碼（R1～R3，說明見 README），畫面上只顯示文字
+  // 原因文字：n8n 回傳的原因帶有規則代碼（R1～R5，說明見 README），畫面上只顯示文字
   function reasonText(reason) { return String(reason || '').replace(/R\d\s*/g, ''); }
   function hintFor(reason) {
     var out = [];
     HINTS.forEach(function (h) { if (reason.indexOf(h[0]) !== -1) out.push(h[1]); });
     return out.join(' ');
+  }
+
+  // 上傳明細與歷史明細共用。舊紀錄沒有這些欄位，就不顯示
+  var PO_CHECK = { '相符': '相符', '單號相符': '單號相符，沒有供應商可比對', '查無採購單': '查無此採購單', '供應商不符': '供應商不符', '查詢失敗': '查詢失敗', '未檢查': '未檢查（單號格式不符）' };
+  function vendorHtml(f) {
+    return !f.skill && !f.po_check ? '' : '<div><dt>供應商</dt><dd class="txt">' + (f.vendor ? esc(f.vendor) : '—') + '</dd></div>' +
+      '<div><dt>單據抬頭</dt><dd class="txt">' + (f.doc_type ? esc(f.doc_type) : '—') + '</dd></div>';
+  }
+  function checkHtml(f) {
+    if (!f.intake) return '';
+    return '<div><p class="d-sec">系統檢查</p><dl class="d-check">' +
+      '<dt>單據類型</dt><dd>' + esc(f.intake) + (f.intake_p != null ? '　' + esc(f.intake_p) + '%' : '') + '</dd>' +
+      '<dt>有 5100 採購單號的機率</dt><dd>' + (f.po_p != null ? esc(f.po_p) + '%' : '—') + '</dd>' +
+      (f.po_check ? '<dt>採購單查核</dt><dd>' + esc(PO_CHECK[f.po_check] || f.po_check) + '</dd>' : '') +
+      (f.po_check === '供應商不符' && f.po_vendor ? '<dt>採購單上的供應商</dt><dd>' + esc(f.po_vendor) + '</dd>' : '') +
+      (f.skill ? '<dt>讀取規則（skill）</dt><dd>' + esc(f.skill) + '</dd>' : '') + '</dl></div>';
+  }
+  // 品項明細表，items 的欄位用 OCR 的中文 key
+  function itemsHtml(items) {
+    if (!items.length) return '';
+    var delN = items.filter(function (it) { return it['已刪除'] === true; }).length;
+    return '<div><p class="d-sec">品項明細（' + items.length + ' 筆' + (delN ? '，刪除 ' + delN + ' 筆' : '') + '）</p><div class="d-items table-wrap"><table>' +
+      '<thead><tr><th>品項</th><th class="num">單價</th><th class="num">數量</th><th>單位</th><th class="num">小計</th></tr></thead><tbody>' +
+      items.map(function (it) {
+        var del = it['已刪除'] === true;
+        var price = Number(it['單價']) || 0, qty = Number(it['數量']) || 0;
+        return '<tr class="' + (del ? 'del' : '') + '"><td><span class="strike">' + esc(it['項目'] || '—') + '</span>' + (del ? '<span class="tag-del">已刪除</span>' : '') + '</td>' +
+          '<td class="num mono strike">' + num(price) + '</td><td class="num mono strike">' + num(qty) + '</td>' +
+          '<td class="strike">' + esc(it['單位'] || '') + '</td><td class="num mono strike">' + num(Math.round(price * qty)) + '</td></tr>';
+      }).join('') + '</tbody></table></div></div>';
   }
 
   function rowHtml(f) {
@@ -713,7 +758,7 @@ td.c-chk { cursor: default; }
       '<td class="c-why">' + why + '</td></tr>';
   }
 
-  // 明細面板：原圖（只有這個分頁上傳的才有）、問題說明、欄位、品項、金額核對、系統初判
+  // 明細面板：原圖（只有這個分頁上傳的才有）、問題說明、欄位、品項、金額核對、系統檢查
   function detailHtml(f) {
     var m = META[f.route] || META['失敗'];
     var ok = f.route === '自動入庫';
@@ -731,25 +776,14 @@ td.c-chk { cursor: default; }
 
     var items = Array.isArray(f.items) ? f.items : [];
     if (f.route === '自動入庫' || f.route === '待覆核') {
-      h += '<dl class="d-fields">' +
+      h += '<dl class="d-fields">' + vendorHtml(f) +
         '<div><dt>採購單號</dt><dd>' + (f.PO_NO ? esc(f.PO_NO) : '—') + '</dd></div>' +
         '<div><dt>送貨日期</dt><dd>' + (f.delivery_date ? esc(f.delivery_date) : '—') + '</dd></div>' +
         '<div><dt>總價格</dt><dd>' + (money(f.total_price) || '—') + '</dd></div>' +
         '<div><dt>稅金</dt><dd>' + (f.tax == null ? '—' : num(f.tax)) + '</dd></div></dl>';
       h += img;
 
-      if (items.length) {
-        var delN = items.filter(function (it) { return it['已刪除'] === true; }).length;
-        h += '<div><p class="d-sec">品項明細（' + items.length + ' 筆' + (delN ? '，刪除 ' + delN + ' 筆' : '') + '）</p><div class="d-items table-wrap"><table>' +
-          '<thead><tr><th>品項</th><th class="num">單價</th><th class="num">數量</th><th>單位</th><th class="num">小計</th></tr></thead><tbody>' +
-          items.map(function (it) {
-            var del = it['已刪除'] === true;
-            var price = Number(it['單價']) || 0, qty = Number(it['數量']) || 0;
-            return '<tr class="' + (del ? 'del' : '') + '"><td><span class="strike">' + esc(it['項目'] || '—') + '</span>' + (del ? '<span class="tag-del">已刪除</span>' : '') + '</td>' +
-              '<td class="num mono strike">' + num(price) + '</td><td class="num mono strike">' + num(qty) + '</td>' +
-              '<td class="strike">' + esc(it['單位'] || '') + '</td><td class="num mono strike">' + num(Math.round(price * qty)) + '</td></tr>';
-          }).join('') + '</tbody></table></div></div>';
-      }
+      h += itemsHtml(items);
 
       if (f.line_sum_active != null && items.length) {
         var tax = Number(f.tax) || 0, total = Number(f.total_price) || 0;
@@ -769,11 +803,7 @@ td.c-chk { cursor: default; }
       h += img;
     }
 
-    if (f.intake) {
-      h += '<div><p class="d-sec">系統初判</p><dl class="d-check">' +
-        '<dt>單據類型</dt><dd>' + esc(f.intake) + (f.intake_p != null ? '　' + f.intake_p + '%' : '') + '</dd>' +
-        '<dt>有 5100 採購單號的機率</dt><dd>' + (f.po_p != null ? f.po_p + '%' : '—') + '</dd></dl></div>';
-    }
+    h += checkHtml(f);
     return h;
   }
 
@@ -1075,8 +1105,9 @@ td.c-chk { cursor: default; }
       var batch = i < 6 ? 'B20261202-1801' : 'B20261128-1790';
       var t = new Date(now - (i < 6 ? 2 : 96) * 3600e3 - i * 60e3).toISOString();
       results.push({ id: 200 - i, createdAt: t, batch_id: batch, file_name: f.file_name, PO_NO: f.PO_NO, route: f.route, reason: f.reason,
-        intake: f.intake || '', intake_p: f.intake_p, po_p: f.po_p, total_price: f.total_price, deleted_items: f.deleted_items });
-      (f.items || []).forEach(function (it) { items.push({ batch_id: batch, file_name: f.file_name, Items: it['項目'], Deleted: it['已刪除'] === true }); });
+        intake: f.intake || '', intake_p: f.intake_p, po_p: f.po_p, total_price: f.total_price, deleted_items: f.deleted_items,
+        doc_type: f.doc_type, vendor: f.vendor, delivery_date: f.delivery_date, tax: f.tax, po_check: f.po_check, skill: f.skill });
+      (f.items || []).forEach(function (it) { items.push({ batch_id: batch, file_name: f.file_name, Items: it['項目'], Deleted: it['已刪除'] === true, qty: it['數量'], unit: it['單位'], unit_price: it['單價'] }); });
     });
     return { _sample: true, results: results, items: items,
       reviews: [{ result_id: 194, review_status: '已處理', reviewed_at: new Date(now - 3600e3).toISOString(), review_note: '已和供應商確認採購單號', po_fixed: '5100012006', total_fixed: null }] };
@@ -1120,10 +1151,17 @@ td.c-chk { cursor: default; }
       '<div><dt>採購單號</dt><dd>' + (effPo(r) ? esc(effPo(r)) : '—') +
         (poFixed(r) ? FIX_TAG + '<span class="orig">AI 讀到：' + esc(r.PO_NO || '—') + '</span>' : '') + '</dd></div>' +
       '<div><dt>總價格</dt><dd>' + (money(effTotal(r)) || '—') +
-        (totalFixed(r) != null ? FIX_TAG + '<span class="orig">AI 讀到：' + (money(r.total_price) || '—') + '</span>' : '') + '</dd></div></dl>';
+        (totalFixed(r) != null ? FIX_TAG + '<span class="orig">AI 讀到：' + (money(r.total_price) || '—') + '</span>' : '') + '</dd></div>' +
+      vendorHtml(r) +
+      (!r.skill && !r.po_check ? '' : '<div><dt>送貨日期</dt><dd>' + (r.delivery_date ? esc(r.delivery_date) : '—') + '</dd></div>' +
+        '<div><dt>稅金</dt><dd>' + (r.tax == null ? '—' : num(r.tax)) + '</dd></div>') + '</dl>';
 
     var items = H.items[r.batch_id + '\n' + r.file_name] || [];
-    if (items.length) {
+    // 2026-12 以前的紀錄只存了品項名稱
+    var priced = items.some(function (it) { return it.unit_price != null; });
+    if (priced) {
+      h += itemsHtml(items.map(function (it) { return { '項目': it.Items, '單價': it.unit_price, '數量': it.qty, '單位': it.unit, '已刪除': it.Deleted === true }; }));
+    } else if (items.length) {
       var delN = items.filter(function (it) { return it.Deleted === true; }).length;
       h += '<div><p class="d-sec">品項（' + items.length + ' 筆' + (delN ? '，刪除 ' + delN + ' 筆' : '') + '）</p><ul class="d-list">' +
         items.map(function (it) {
@@ -1131,13 +1169,9 @@ td.c-chk { cursor: default; }
           return '<li class="' + (del ? 'del' : '') + '"><span class="strike">' + esc(it.Items || '—') + '</span>' + (del ? '<span class="tag-del">已刪除</span>' : '') + '</li>';
         }).join('') + '</ul></div>';
     }
-    if (ok || r.route === '待覆核') h += '<p class="d-noimg">歷史紀錄沒有保存原圖、單價與數量，要核對金額請對照紙本單據。</p>';
+    if (ok || r.route === '待覆核') h += '<p class="d-noimg">歷史紀錄沒有保存原圖' + (priced ? '' : '、單價與數量') + '，要核對金額請對照紙本單據。</p>';
 
-    if (r.intake) {
-      h += '<div><p class="d-sec">系統初判</p><dl class="d-check">' +
-        '<dt>單據類型</dt><dd>' + esc(r.intake) + (r.intake_p != null ? '　' + esc(r.intake_p) + '%' : '') + '</dd>' +
-        '<dt>有 5100 採購單號的機率</dt><dd>' + (r.po_p != null ? esc(r.po_p) + '%' : '—') + '</dd></dl></div>';
-    }
+    h += checkHtml(r);
 
     // 人工處理：可以修正採購單號、總價，加上備註後標記為已處理
     if (!ok) {
